@@ -2,11 +2,11 @@
 // One WebGL renderer draws every card in turn (at half size, then blown up so the pixels stay crisp) into the card's
 // own 2D canvas; only cards on screen are drawn. Drag a card to turn it; click to see it large.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=19';
-import { buildMech, poseMech, SCHEMES, GFX, hiRenderer } from './mech3d.js?v=19';
-import { SIG, SIG_ORDER } from './sig3d.js?v=19';
-import { enemyKit } from './mapgen.js?v=19';
-import { MAKERS } from './items.js?v=19';
+import { ITEM } from './data.js?v=20';
+import { buildMech, poseMech, SCHEMES, GFX, hiRenderer } from './mech3d.js?v=20';
+import { SIG, SIG_ORDER } from './sig3d.js?v=20';
+import { enemyKit } from './mapgen.js?v=20';
+import { MAKERS } from './items.js?v=20';
 
 const $ = (s) => document.querySelector(s);
 const HP = { body: 1, armL: 1, armR: 1, legs: 1 };

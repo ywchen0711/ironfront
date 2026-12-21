@@ -1,18 +1,18 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=19';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=19';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=19';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=19';
-import { STORY } from './story/index.js?v=19';
-import { plan } from './ai.js?v=19';
-import { drawBattleFx, flyOf } from './render.js?v=19';
-import * as B3 from './battle3d.js?v=19';
-import * as Doll from './doll.js?v=19';
-import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=19';
-import { SIG } from './sig3d.js?v=19';
-import * as W3 from './world3d.js?v=19';
-import { sfx, setMute, muted } from './sfx.js?v=19';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=20';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=20';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=20';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=20';
+import { STORY } from './story/index.js?v=20';
+import { plan } from './ai.js?v=20';
+import { drawBattleFx, flyOf } from './render.js?v=20';
+import * as B3 from './battle3d.js?v=20';
+import * as Doll from './doll.js?v=20';
+import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=20';
+import { SIG } from './sig3d.js?v=20';
+import * as W3 from './world3d.js?v=20';
+import { sfx, setMute, muted } from './sfx.js?v=20';
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
 const KEY = 'ironfront.save', GAME = 'ironfront';

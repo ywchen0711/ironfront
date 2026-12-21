@@ -2,10 +2,10 @@
 // lit low from the front so their arms and pauldrons throw shadows across their own armour.
 // Shots, explosions and numbers are drawn flat on top (render.js drawBattleFx) at points projected from here.
 import * as THREE from './lib/three.module.min.js';
-import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=19';
-import * as W3 from './world3d.js?v=19';
-import { P, hash, flyOf } from './render.js?v=19';
-import { ITEM } from './data.js?v=19';
+import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=20';
+import * as W3 from './world3d.js?v=20';
+import { P, hash, flyOf } from './render.js?v=20';
+import { ITEM } from './data.js?v=20';
 
 const cam = { x: 0 };
 let scn = null, cmr = null, sun = null, groundMesh = null, groundKey = '', sideMech = {}, key = null;
