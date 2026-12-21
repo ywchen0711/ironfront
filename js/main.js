@@ -1,18 +1,18 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=18';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=18';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=18';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=18';
-import { STORY } from './story/index.js?v=18';
-import { plan } from './ai.js?v=18';
-import { drawBattleFx, flyOf } from './render.js?v=18';
-import * as B3 from './battle3d.js?v=18';
-import * as Doll from './doll.js?v=18';
-import { SCHEMES, schemeColour } from './mech3d.js?v=18';
-import { SIG } from './sig3d.js?v=18';
-import * as W3 from './world3d.js?v=18';
-import { sfx, setMute, muted } from './sfx.js?v=18';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=19';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=19';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=19';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=19';
+import { STORY } from './story/index.js?v=19';
+import { plan } from './ai.js?v=19';
+import { drawBattleFx, flyOf } from './render.js?v=19';
+import * as B3 from './battle3d.js?v=19';
+import * as Doll from './doll.js?v=19';
+import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=19';
+import { SIG } from './sig3d.js?v=19';
+import * as W3 from './world3d.js?v=19';
+import { sfx, setMute, muted } from './sfx.js?v=19';
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
 const KEY = 'ironfront.save', GAME = 'ironfront';
@@ -38,6 +38,9 @@ const fx = document.createElement('canvas'), fxg = fx.getContext('2d'); // shots
 const PL = { body: 'BODY', armL: 'ARM L', armR: 'ARM R', legs: 'LEGS' };
 // short part names for the hit-point bars: a vehicle's are its hull, turret, mount and drive
 const partLabels = (u) => (isVehicle(u) ? (prefs.lang === 'en' ? { body: 'HULL', armR: 'TURRET', armL: 'MOUNT', legs: isAir(u) ? 'ROTOR' : 'DRIVE' } : { body: '車體', armR: '砲塔', armL: '掛架', legs: isAir(u) ? '旋翼' : '驅動' }) : PL);
+// 畫質：細緻 (預設，倒角、高解析貼圖、金屬反光、抗鋸齒) 或像素 (原本的像素風，比較省電)
+GFX.hi = prefs.gfx !== 'pixel';
+document.body.classList.toggle('fine', GFX.hi);
 W3.init(gl);
 function resize() {
   const r = $('#stage').getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -111,7 +114,7 @@ function title() {
   const M = sv && CAMPAIGN[Math.min(sv.mi, CAMPAIGN.length - 1)];
   $('#screen').innerHTML = `<div class="title"><div class="logo">${t.title}</div><p>${t.sub}</p>
     ${sv ? `<button class="big" data-act="continue">${t.cont}<small>${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${Math.min(sv.mi + 1, CAMPAIGN.length)}・${esc(L(M))}</small></button>` : ''}
-    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
+    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button><button class="small" data-act="gfx">🎨 ${prefs.lang === 'en' ? (GFX.hi ? 'Graphics: detailed' : 'Graphics: pixel') : (GFX.hi ? '畫質：細緻' : '畫質：像素')}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
   $('#screen').hidden = false;
 }
 function newGame() { S = { mi: 0, money: START.money, roster: START.roster.map((r) => ({ ...r, lv: PILOTS[r.pilot].lv, exp: 0 })), inv: { ...START.inv }, patrols: 0, chSeen: -1 }; save(); briefing(); }
@@ -577,6 +580,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'new') { if (!loadSave() || confirm(T().newGame)) newGame(); }
   else if (a === 'continue') { S = loadSave(); if (S.chSeen == null) S.chSeen = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)].ch; base(); }
   else if (a === 'title') title();
+  else if (a === 'gfx') { prefs.gfx = GFX.hi ? 'pixel' : 'hi'; savePrefs(); location.reload(); }
   else if (a === 'lang') { prefs.lang = prefs.lang === 'en' ? 'zh' : 'en'; savePrefs(); document.documentElement.lang = prefs.lang === 'en' ? 'en' : 'zh-Hant'; mode === 'base' ? base() : title(); }
   else if (b.dataset.tab) { baseTab = b.dataset.tab; base(); }
   else if (b.dataset.scat) { shopCat = b.dataset.scat; shopPage = 0; base(); }

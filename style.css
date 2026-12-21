@@ -91,3 +91,6 @@ button.ghost { background: #6e6c56; }
 .pv .fl { font-style: normal; color: #ff8a60; font-weight: 700; }
 .ws .sk { color: #e8c040; }
 .pilot small { white-space: nowrap; }
+
+/* 細緻畫質：畫面不再用像素放大 */
+body.fine #gl, body.fine #cv, body.fine canvas.doll { image-rendering: auto; }

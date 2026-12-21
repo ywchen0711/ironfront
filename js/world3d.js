@@ -6,10 +6,10 @@
 //   render(...)    draw a frame (units, highlights, labels)
 //   pick(x, y)     the square under a point on the screen
 import * as THREE from './lib/three.module.min.js';
-import { P, hash, pickPal, shade, pine, crates, wreck } from './render.js?v=18';
-import { alive } from './rules.js?v=18';
-import { buildMech, poseMech } from './mech3d.js?v=18';
-import { mapPose } from './render.js?v=18';
+import { P, hash, pickPal, shade, pine, crates, wreck } from './render.js?v=19';
+import { alive } from './rules.js?v=19';
+import { buildMech, poseMech, GFX, hiRenderer, refineCanvas } from './mech3d.js?v=19';
+import { mapPose } from './render.js?v=19';
 
 const HEIGHT = { d: 0.12, '.': 0.12, ',': 0.12, r: 0.1, f: 0.14, x: 0.14, c: 0.14, h: 0.45, H: 0.78, '#': 0.62, b: 1.75, w: -0.05 };
 export const heightOf = (c) => HEIGHT[c] ?? 0.12;
@@ -24,11 +24,12 @@ export const TOON = toon;
 // ---------------------------------------------------------------- setup
 export function init(canvas) {
   glCanvas = canvas;
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.hi });
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene(); scene.background = new THREE.Color('#100e0c');
+  if (GFX.hi) scene.environment = hiRenderer(renderer);   // 細緻：柔和陰影、色調、金屬反光
   camera = new THREE.OrthographicCamera(-10, 10, 6, -6, 5, 90); // a tight depth range: more depth precision
   scene.add(new THREE.HemisphereLight('#d8d0bc', '#3a3228', 1.5));
   sun = new THREE.DirectionalLight('#fff0d4', 2.2); sun.castShadow = true;
@@ -37,6 +38,7 @@ export function init(canvas) {
 }
 // the battle scene borrows the same renderer
 export function renderWith(scn, cmr) { renderer.render(scn, cmr); }
+export const glRenderer = () => renderer;
 export const viewSize = () => ({ w: renderer.domElement.width, h: renderer.domElement.height });
 export function resize(w, h, px) {
   VW = w; VH = h; PX = px;
@@ -45,9 +47,10 @@ export function resize(w, h, px) {
 }
 
 // ---------------------------------------------------------------- pixel textures for the squares
-function tex(w, h, paint) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
+function tex(w, h, paint, raw) {
+  let c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g, w, h);
+  const fine = GFX.hi && !raw && w >= 16; if (fine) c = refineCanvas(c, w * 7 + h);
+  const t = new THREE.CanvasTexture(c); t.magFilter = fine ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 const texCache = new Map();
@@ -87,7 +90,7 @@ function sideTex(ch, v, hu) {
     else fillNoise(g, w, h, (ch === ',' ? P.conc : ch === 'r' ? P.asph : ch === 'd' ? P.sand : P.dirt).map((c) => shade(c, 0.7)), v, (x, y) => (y === h - 1 ? '#1a1612' : null));
   }));
 }
-const mat = (map) => new THREE.MeshToonMaterial({ map, gradientMap: toon });
+const mat = (map) => (GFX.hi ? new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0.04 }) : new THREE.MeshToonMaterial({ map, gradientMap: toon }));
 // a picture (pine, crates, wreck) as a sprite that always faces the camera
 function spriteOf(key, w, h, paint, scale) {
   const t = cached('p' + key, () => tex(w, h, paint));
@@ -115,7 +118,7 @@ export function load(battle) {
     if (ch === 'f' || (ch === 'c' && r(12) < 0.25)) for (let k = 0; k < (ch === 'f' ? 3 : 1); k++) { const s = spriteOf('pine' + (ch === 'c') + (k % 2), 20, 30, (g) => pine(g, 10, 28, 20 + (k % 2) * 4, ch === 'c'), 0.045); s.position.set(x + (r(k) - 0.5) * 0.6, h, y + (r(k + 5) - 0.5) * 0.6); root.add(s); }
     if (ch === 'x') { const s = spriteOf('wreck', 16, 10, (g) => wreck(g, 8, 9), 0.05); s.position.set(x, h, y); root.add(s); }
     if (ch === ',' && r(5) < 0.18) { const box = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.28), mat(cached('crate', () => tex(8, 8, (g) => { g.fillStyle = '#8a6a3a'; g.fillRect(0, 0, 8, 8); g.fillStyle = '#5e4626'; g.fillRect(0, 0, 8, 1); g.fillRect(0, 7, 8, 1); g.fillRect(0, 0, 1, 8); g.fillRect(7, 0, 1, 8); g.fillRect(3, 0, 2, 8); g.fillStyle = '#a8824a'; g.fillRect(1, 1, 2, 1); })))); box.position.set(x + (r(6) - 0.5) * 0.5, h + 0.11, y + (r(7) - 0.5) * 0.5); box.rotation.y = r(8) * 3; box.castShadow = true; box.receiveShadow = true; root.add(box); }
-    if (ch === '.' && r(9) < 0.07) { const pole = new THREE.Group(), pm = new THREE.MeshToonMaterial({ color: '#8a8478', gradientMap: toon }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.05), pm), b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.04), pm); a.position.y = 0.65; b.position.y = 1.22; pole.add(a, b); pole.position.set(x + 0.3, h, y - 0.3); a.castShadow = true; root.add(pole); }
+    if (ch === '.' && r(9) < 0.07) { const pole = new THREE.Group(), pm = GFX.hi ? new THREE.MeshStandardMaterial({ color: '#8a8478', roughness: 0.6, metalness: 0.4 }) : new THREE.MeshToonMaterial({ color: '#8a8478', gradientMap: toon }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.05), pm), b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.04), pm); a.position.y = 0.65; b.position.y = 1.22; pole.add(a, b); pole.position.set(x + 0.3, h, y - 0.3); a.castShadow = true; root.add(pole); }
   }
   // the shadow camera covers the whole map
   const span = Math.max(W, H) * 0.8 + 2;
@@ -124,7 +127,7 @@ export function load(battle) {
   // highlights and the cursor
   const hlMat = (col) => new THREE.MeshBasicMaterial({ map: cached('hl', () => tex(8, 8, (g) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if ((x + y) % 2 === 0 || x === 0 || y === 0 || x === 7 || y === 7) { g.fillStyle = '#fff'; g.fillRect(x, y, 1, 1); } })), color: col, transparent: true, opacity: 0.6, depthWrite: false });
   B.hlMats = { move: hlMat('#3a7aff'), att: hlMat('#ff4a2a'), range: hlMat('#ffb040'), peek: hlMat('#ff7a5a'), zone: hlMat('#3ae0a0'), obj: hlMat('#ffe14a') };
-  cursorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: cached('cur', () => tex(16, 16, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); })), color: '#ffe14a', transparent: true, depthWrite: false }));
+  cursorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: cached('cur', () => tex(16, 16, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); }, true)), color: '#ffe14a', transparent: true, depthWrite: false }));
   cursorMesh.rotation.x = -Math.PI / 2; cursorMesh.visible = false; root.add(cursorMesh);
   // start looking at the squad from the classic angle
   const ps = B.units.filter((u) => u.side === 'p');

@@ -2,11 +2,11 @@
 // One WebGL renderer draws every card in turn (at half size, then blown up so the pixels stay crisp) into the card's
 // own 2D canvas; only cards on screen are drawn. Drag a card to turn it; click to see it large.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=18';
-import { buildMech, poseMech, SCHEMES, GFX, setEnv } from './mech3d.js?v=18';
-import { SIG, SIG_ORDER } from './sig3d.js?v=18';
-import { enemyKit } from './mapgen.js?v=18';
-import { MAKERS } from './items.js?v=18';
+import { ITEM } from './data.js?v=19';
+import { buildMech, poseMech, SCHEMES, GFX, hiRenderer } from './mech3d.js?v=19';
+import { SIG, SIG_ORDER } from './sig3d.js?v=19';
+import { enemyKit } from './mapgen.js?v=19';
+import { MAKERS } from './items.js?v=19';
 
 const $ = (s) => document.querySelector(s);
 const HP = { body: 1, armL: 1, armR: 1, legs: 1 };
@@ -77,16 +77,8 @@ const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawi
 gl.setPixelRatio(1); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.outputColorSpace = THREE.SRGBColorSpace;
 gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.15;
 GFX.hi = smooth;
-// 反射用的環境：上亮下暗的天空，加兩塊柔光板 (金屬和座艙玻璃才有反光)
-{
-  const es = new THREE.Scene(), sky = new THREE.SphereGeometry(10, 32, 16), col = [];
-  for (let i = 0; i < sky.attributes.position.count; i++) { const y = sky.attributes.position.getY(i) / 10, c = new THREE.Color().lerpColors(new THREE.Color('#2a261f'), new THREE.Color('#9aa4b4'), Math.max(0, Math.min(1, (y + 0.3) / 1.2))); col.push(c.r, c.g, c.b); }
-  sky.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  es.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  for (const [x, y, z, k] of [[-5, 5, 4, 3], [6, 3, -3, 1.6]]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * 0.95, k * 0.88), side: THREE.DoubleSide })); pl.position.set(x, y, z); pl.lookAt(0, 0, 0); es.add(pl); }
-  setEnv(new THREE.PMREMGenerator(gl).fromScene(es, 0.03).texture);
-}
 const scn = new THREE.Scene();
+scn.environment = hiRenderer(gl);
 scn.add(new THREE.HemisphereLight('#c8ccd4', '#3a342a', 1.3));
 const sun = new THREE.DirectionalLight('#ffe8c8', 2.5); sun.position.set(-1.8, 3.6, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.012;
 Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1.5, near: 0.5, far: 12 }); sun.shadow.camera.updateProjectionMatrix(); scn.add(sun);

@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=18';
-import { TOON } from './world3d.js?v=18';
-import { hash } from './render.js?v=18';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=18';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=18';
+import { ITEM } from './data.js?v=19';
+import { TOON } from './world3d.js?v=19';
+import { hash } from './render.js?v=19';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=19';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=19';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -107,6 +107,32 @@ function grilleTexHi() {
 }
 let envMap = null;
 export function setEnv(t) { envMap = t; }
+// 反射用的環境：上亮下暗的天空，加兩塊柔光板 (金屬和座艙玻璃才有反光)
+const envs = new WeakMap();   // 每個渲染器 (WebGL context) 各自一份
+export function makeEnv(renderer) {
+  if (envs.has(renderer)) return envs.get(renderer);
+  const es = new THREE.Scene(), sky = new THREE.SphereGeometry(10, 32, 16), col = [];
+  for (let i = 0; i < sky.attributes.position.count; i++) { const y = sky.attributes.position.getY(i) / 10, c = new THREE.Color().lerpColors(new THREE.Color('#2a261f'), new THREE.Color('#9aa4b4'), Math.max(0, Math.min(1, (y + 0.3) / 1.2))); col.push(c.r, c.g, c.b); }
+  sky.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  es.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  for (const [x, y, z, k] of [[-5, 5, 4, 3], [6, 3, -3, 1.6]]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * 0.95, k * 0.88), side: THREE.DoubleSide })); pl.position.set(x, y, z); pl.lookAt(0, 0, 0); es.add(pl); }
+  const env = new THREE.PMREMGenerator(renderer).fromScene(es, 0.03).texture; envs.set(renderer, env);
+  return env;
+}
+// 細緻模式的渲染器設定：多重取樣、柔和陰影、電影色調
+export function hiRenderer(renderer) {
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  return makeEnv(renderer);
+}
+// 細緻模式的地面貼圖：把小張的像素貼圖放大四倍、柔化，再加上一層細的雜點，看起來是有質感的地面而不是格子
+export function refineCanvas(src, seed = 1) {
+  const k = 4, c = document.createElement('canvas'); c.width = src.width * k; c.height = src.height * k;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+  const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4, v = (hash(x, y, seed + 51) - 0.5) * 14 + (hash(x >> 2, y >> 2, seed + 52) - 0.5) * 8; d[i] += v; d[i + 1] += v; d[i + 2] += v; }
+  g.putImageData(img, 0, 0);
+  return c;
+}
 function pixTex(size, paint) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); paint(g, size);
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -185,7 +211,7 @@ export function kit(u) {
   const C = colours(u);
   const T = (map, extra = {}) => new THREE.MeshToonMaterial({ map, gradientMap: TOON, ...extra });
   if (GFX.hi) {   // 細緻：烤漆與金屬
-    const P = (o) => new THREE.MeshStandardMaterial({ envMap, envMapIntensity: 0.55, ...o });
+    const P = (o) => new THREE.MeshStandardMaterial({ envMapIntensity: 0.55, ...o });   // 反光來自場景的 environment
     const mats = {
       paint: P({ map: armourTexHi(C.paint, 1), roughness: 0.62, metalness: 0.28 }), paint2: P({ map: armourTexHi(C.paint, 2), roughness: 0.62, metalness: 0.28 }), accent: P({ map: armourTexHi(C.accent, 3), roughness: 0.66, metalness: 0.28 }),
       metal: P({ map: metalTexHi(false), roughness: 0.42, metalness: 0.78 }), metalD: P({ map: metalTexHi(true), roughness: 0.5, metalness: 0.7 }), trim: P({ color: C.trim, roughness: 0.45, metalness: 0.55 }),

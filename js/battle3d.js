@@ -2,19 +2,20 @@
 // lit low from the front so their arms and pauldrons throw shadows across their own armour.
 // Shots, explosions and numbers are drawn flat on top (render.js drawBattleFx) at points projected from here.
 import * as THREE from './lib/three.module.min.js';
-import { buildMech, poseMech } from './mech3d.js?v=18';
-import * as W3 from './world3d.js?v=18';
-import { P, hash, flyOf } from './render.js?v=18';
-import { ITEM } from './data.js?v=18';
+import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=19';
+import * as W3 from './world3d.js?v=19';
+import { P, hash, flyOf } from './render.js?v=19';
+import { ITEM } from './data.js?v=19';
 
 const cam = { x: 0 };
 let scn = null, cmr = null, sun = null, groundMesh = null, groundKey = '', sideMech = {}, key = null;
 export const debug = {}; // a test can point the camera anywhere
 const GAP = 1.3; // each machine stands this far from the middle
 
-function pixTex(w, h, paint) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+function pixTex(w, h, paint, fine) {
+  let c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
+  if (fine && GFX.hi) c = refineCanvas(c, w + h);
+  const t = new THREE.CanvasTexture(c); t.magFilter = GFX.hi ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
 // the ground: one quiet colour with a few soft patches of a second, nothing more
@@ -22,7 +23,7 @@ function groundTex(ch) {
   const pal = ch === 'd' ? P.sand : ch === 'c' ? P.snow : ch === 'r' ? P.asph : ch === ',' || ch === 'x' ? P.conc : ch === 'f' ? P.forest : ch === 'h' || ch === 'H' ? P.dirt : P.grass;
   return pixTex(32, 32, (g, w, h) => {
     g.fillStyle = pal[0]; g.fillRect(0, 0, w, h); void hash;
-  });
+  }, true);
 }
 const SKY = {
   clear: { sky: ['#4e6e96', '#5e7ea4', '#7090b2', '#86a2c0', '#a0b6cc', '#bccad4'], fog: '#b4c2ca', near: 12, far: 34, hemi: 1.45, sun: 2.7, col: '#fff4e0' },
@@ -37,6 +38,7 @@ const shadeHex = (c, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, 
 let hemi = null, far = null, skyKey = '';
 function init() {
   scn = new THREE.Scene();
+  if (GFX.hi) scn.environment = makeEnv(W3.glRenderer());
   hemi = new THREE.HemisphereLight('#c8ccd4', '#3a342a', 1.25); scn.add(hemi);
   sun = new THREE.DirectionalLight('#ffe8c8', 2.6); sun.position.set(-2.2, 4.2, 3.4); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.012;
@@ -61,7 +63,7 @@ function farTex(theme, col) {
       if ((theme === 'snow' || theme === 'mountain') && top < 9) { g.fillStyle = '#e8ecee'; g.fillRect(x, top, 1, 2); g.fillStyle = col; }
     }
     if (theme === 'city') { g.fillStyle = shadeHex(col, 1.6); for (let j = 0; j < 40; j++) g.fillRect(Math.floor(hash(j, 5, 6) * w), 10 + Math.floor(hash(j, 6, 6) * 12), 1, 1); }
-  });
+   }, true);
 }
 function setSky(weather, theme) {
   const key = weather + theme; if (key === skyKey) return; skyKey = key;
@@ -82,7 +84,7 @@ export function start(sc) {
   if (groundKey !== sc.ground) {
     groundKey = sc.ground; if (groundMesh) scn.remove(groundMesh);
     const t = groundTex(sc.ground); t.repeat.set(14, 14);
-    groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshToonMaterial({ map: t, gradientMap: W3.TOON }));
+    groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), (GFX.hi ? new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0 }) : new THREE.MeshToonMaterial({ map: t, gradientMap: W3.TOON })));
     groundMesh.rotation.x = -Math.PI / 2; groundMesh.receiveShadow = true; scn.add(groundMesh);
   }
   for (const s of ['L', 'R']) {
