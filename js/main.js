@@ -1,17 +1,18 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=17';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=17';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=17';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=17';
-import { STORY } from './story/index.js?v=17';
-import { plan } from './ai.js?v=17';
-import { drawBattleFx, flyOf } from './render.js?v=17';
-import * as B3 from './battle3d.js?v=17';
-import * as Doll from './doll.js?v=17';
-import { SCHEMES, schemeColour } from './mech3d.js?v=17';
-import * as W3 from './world3d.js?v=17';
-import { sfx, setMute, muted } from './sfx.js?v=17';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=18';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=18';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=18';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=18';
+import { STORY } from './story/index.js?v=18';
+import { plan } from './ai.js?v=18';
+import { drawBattleFx, flyOf } from './render.js?v=18';
+import * as B3 from './battle3d.js?v=18';
+import * as Doll from './doll.js?v=18';
+import { SCHEMES, schemeColour } from './mech3d.js?v=18';
+import { SIG } from './sig3d.js?v=18';
+import * as W3 from './world3d.js?v=18';
+import { sfx, setMute, muted } from './sfx.js?v=18';
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
 const KEY = 'ironfront.save', GAME = 'ironfront';
@@ -110,7 +111,7 @@ function title() {
   const M = sv && CAMPAIGN[Math.min(sv.mi, CAMPAIGN.length - 1)];
   $('#screen').innerHTML = `<div class="title"><div class="logo">${t.title}</div><p>${t.sub}</p>
     ${sv ? `<button class="big" data-act="continue">${t.cont}<small>${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${Math.min(sv.mi + 1, CAMPAIGN.length)}・${esc(L(M))}</small></button>` : ''}
-    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button></div>`;
+    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
   $('#screen').hidden = false;
 }
 function newGame() { S = { mi: 0, money: START.money, roster: START.roster.map((r) => ({ ...r, lv: PILOTS[r.pilot].lv, exp: 0 })), inv: { ...START.inv }, patrols: 0, chSeen: -1 }; save(); briefing(); }
@@ -172,7 +173,7 @@ function base() {
     const r = S.roster[hsel] || S.roster[0], cls = clsOf(r), d = deployList(M);
     body = `<div class="roster">${S.roster.map((x, i) => `<button class="pilot ${i === hsel ? 'on' : ''} ${weight(x) > power(x) ? 'warn' : ''}" data-h="${i}"><b>${esc(L(PILOTS[x.pilot]))}</b><small>${t.lv}${x.lv}・${t.cls[clsOf(x)]}</small></button>`).join('')}</div>
       ${S.roster.length > slotsOf(M) ? `<div class="deploy"><span>${t.deploy}${colon()}<small>${t.deployHint(slotsOf(M))}</small></span>${S.roster.map((x, i) => `<button class="dp ${d.includes(i) ? 'on' : ''}" data-dp="${i}">${d.includes(i) ? '✔' : '・'} ${esc(L(PILOTS[x.pilot]))}</button>`).join('')}</div>` : ''}
-      <div class="bay"><div class="dollbox"><div id="doll"></div><div class="paints"><span>${t.paint}</span>${SCHEMES.map((k) => `<button class="sw ${(r.paint || 'olive') === k ? 'on' : ''}" data-paint="${k}" title="${esc(L(PAINT_NAMES[k]))}" style="background:${schemeColour(k)}"></button>`).join('')}</div></div>
+      <div class="bay"><div class="dollbox"><div id="doll"></div><div class="paints"><span>${t.paint}</span>${SIG[r.pilot] ? `<button class="sw ${!r.paint || r.paint === 'sig' ? 'on' : ''}" data-paint="sig" title="${esc(L({ zh: '專屬塗裝：' + SIG[r.pilot].zh, en: 'Signature paint: ' + SIG[r.pilot].en }))}" style="background:${SIG[r.pilot].scheme.paint[3]};outline:1px solid ${SIG[r.pilot].scheme.trim}"></button>` : ''}${SCHEMES.map((k) => `<button class="sw ${(r.paint || (SIG[r.pilot] ? 'sig' : 'olive')) === k ? 'on' : ''}" data-paint="${k}" title="${esc(L(PAINT_NAMES[k]))}" style="background:${schemeColour(k)}"></button>`).join('')}</div></div>
       <div class="slots">${SLOT_ORDER.filter((s) => !(cls === 'spg' && s === 'wL')).map((s) => slotRow(r, s)).join('')}</div></div>
       <div class="wbar ${weight(r) > power(r) ? 'bad' : ''}">${t.weight} ${weight(r)} / ${t.power} ${power(r)}${weight(r) > power(r) ? ' — ' + t.overweight : ''}<i style="width:${Math.min(100, weight(r) / power(r) * 100)}%"></i></div>
       <div class="stats">${t.cls[cls]}・${t.armour} ${t.arm3[ITEM[r.body].armour || 'M']}・${t.moveN} ${ITEM[r.legs].move + (r.acc ? ITEM[r.acc].move || 0 : 0)}・${t.eva} ${ITEM[r.legs].eva}・HP ${PARTS.map((p) => ITEM[r[p]].hp).join(' / ')}${(PILOTS[r.pilot].skills || []).length ? `・★ ${PILOTS[r.pilot].skills.map((k) => `${L(SKILLS[k])}${r.lv < SKILLS[k].lv ? `(${t.lv}${SKILLS[k].lv})` : ''}`).join(' ')}` : ''}</div>`;

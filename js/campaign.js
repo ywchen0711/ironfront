@@ -3,7 +3,7 @@
 // The words (briefings, debriefings, chapter openings) are in story/*.js.
 // Difficulty follows the mission's place: the gear tier rises one per chapter, the enemy pilots a level every
 // two or three missions, the pay with both.
-import { MISSIONS as FIRST } from './data.js?v=17';
+import { MISSIONS as FIRST } from './data.js?v=18';
 
 // chapter: [zh, en]
 export const CHAPTERS = [
@@ -144,7 +144,7 @@ export const JOINERS = {
   ivo: { pilot: 'ivo', body: 'H-spg3', legs: 'D-tracks3', armR: 'M-turret3', armL: 'M-pylon3', wR: 'W-hmg2', wL: null, sh: 'W-howitzer1' },
   anya: { pilot: 'anya', body: 'B-KA6', armL: 'A-KA6', armR: 'A-KA6', legs: 'L-KA6', wR: 'W-sniper5', wL: 'W-shieldL5', sh: 'W-missile6', acc: 'X-sensor5' },
   tomas: { pilot: 'tomas', body: 'H-aa7', legs: 'D-wheels6', armR: 'M-turret6', armL: 'M-pylon6', wR: 'W-flak5', wL: 'W-mg7', sh: 'W-sam4', acc: 'X-plate6' },
-  hound: { pilot: 'hound', body: 'B-GH9', armL: 'A-GH9', armR: 'A-GH9', legs: 'L-KA9', wR: 'W-hmg8', wL: 'W-axe8', sh: 'W-hmissile7', acc: 'X-servo8', paint: 'black' },
+  hound: { pilot: 'hound', body: 'B-GH9', armL: 'A-GH9', armR: 'A-GH9', legs: 'L-KA9', wR: 'W-hmg8', wL: 'W-axe8', sh: 'W-hmissile7', acc: 'X-servo8', paint: 'sig' },
 };
 // how hard a mission is, from its place in the campaign
 export function scaleOf(i) {

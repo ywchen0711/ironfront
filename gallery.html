@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鋼魂戰線 美術圖鑑</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E🤖%3C/text%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; background: #14171c; color: #d8d4c8; font-family: 'Noto Sans TC', sans-serif; }
+    header { position: sticky; top: 0; z-index: 5; background: #1c2026ee; border-bottom: 2px solid #3a3e46; padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+    header h1 { margin: 0; font-size: 20px; color: #e8d8a0; letter-spacing: 2px; }
+    header h1 small { font-size: 12px; color: #8a8e96; margin-left: 8px; font-weight: 500; }
+    #nav a { color: #b8c0a0; text-decoration: none; font-size: 13px; margin-right: 10px; }
+    #nav a:hover { color: #e8d8a0; }
+    #poses button, .back { background: #2a2f36; color: #c8c8b8; border: 1px solid #4a4f58; padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; }
+    #poses button.on { background: #5a6a3a; color: #f0ecd0; border-color: #8a9a5a; }
+    main { padding: 0 18px 60px; max-width: 1500px; margin: 0 auto; }
+    h2 { color: #e8d8a0; border-bottom: 1px solid #3a3e46; padding-bottom: 4px; margin: 28px 0 6px; font-size: 19px; }
+    h2 small { font-size: 12px; color: #8a8e96; margin-left: 10px; font-weight: 500; }
+    .note { color: #9a9a90; font-size: 13px; margin: 0 0 10px; }
+    .grid { display: flex; flex-wrap: wrap; gap: 12px; }
+    .card { width: 240px; background: #1e2228; border: 1px solid #343840; }
+    .card.big { width: 320px; }
+    .card canvas, .zin canvas { display: block; width: 100%; image-rendering: pixelated; cursor: grab; background: radial-gradient(#2c323a, #1a1d22 70%); }
+    .cap { padding: 6px 9px 9px; font-size: 13px; }
+    .cap b { display: block; color: #ecdcaa; font-size: 14px; }
+    .cap span { color: #8a9aa8; font-size: 12px; }
+    .cap p { margin: 5px 0 0; color: #b0aca0; font-size: 12px; line-height: 1.5; }
+    #zoom { position: fixed; inset: 0; background: #000a; z-index: 10; display: flex; align-items: center; justify-content: center; }
+    #zoom[hidden] { display: none; }
+    .zin { display: flex; gap: 0; background: #1e2228; border: 2px solid #4a4f58; max-width: 96vw; }
+    .zin canvas { width: min(640px, 70vh); height: min(640px, 70vh); }
+    .zin .cap { width: 280px; padding: 14px; }
+    .zin table { margin-top: 10px; font-size: 12px; color: #c0bcb0; border-collapse: collapse; }
+    .zin td { padding: 2px 8px 2px 0; } .zin td:first-child { color: #8a9aa8; }
+    .hint { color: #6a6e76 !important; }
+    @media (max-width: 700px) { .zin { flex-direction: column; } .zin canvas { width: 92vw; height: 92vw; } .card, .card.big { width: calc(50vw - 24px); } }
+  </style>
+</head>
+<body>
+  <header><h1>鋼魂戰線 美術圖鑑<small><span id="count"></span> 個 3D 模型・拖曳旋轉・點一下放大</small></h1><nav id="nav"></nav><div id="poses"></div><a class="back" href="./">回遊戲</a></header>
+  <main id="main"></main>
+  <div id="zoom" hidden></div>
+  <script type="module" src="js/gallery.js?v=18"></script>
+</body>
+</html>

@@ -5,10 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=17';
-import { TOON } from './world3d.js?v=17';
-import { hash } from './render.js?v=17';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=17';
+import { ITEM } from './data.js?v=18';
+import { TOON } from './world3d.js?v=18';
+import { hash } from './render.js?v=18';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=18';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=18';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -23,6 +24,7 @@ export const SCHEMES = Object.keys(SCHEME);
 export const schemeColour = (k) => SCHEME[k]?.paint[3];
 const darker = (c, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function colours(u) {
+  const sp = sigPaint(u); if (sp) return { paint: sp.paint, accent: sp.paint.map((c) => darker(c, 0.74)), trim: sp.trim };
   const sc = SCHEME[u.paint] || (u.side === 'e' && u.boss ? { paint: SCHEME.black.paint, trim: '#d86a2a' } : null);
   if (!sc) return COL[u.side];
   return { paint: sc.paint, accent: sc.paint.map((c) => darker(c, 0.74)), trim: sc.trim };
@@ -166,7 +168,9 @@ export function buildMech(u) {
   // ---- the head
   const head = pivot(torso, 0, 0.46 * BD.kh, -0.02);
   let eye, sweep = true;
-  if (BD.head === 'twin') { // a boxy helmet with two eyes and a chin vent
+  const SG = sigOf(u);
+  if (SG && SG.head) { eye = sigHead(K, head, SG.head); sweep = false; }
+  else if (BD.head === 'twin') { // a boxy helmet with two eyes and a chin vent
     pr(head, [0.23, 0.22, 0.21, 0.2, 0.13], mats.paint, 0, 0.065, 0, 'body');
     blk(head, 0.17, 0.035, 0.02, mats.ink, 0, 0.085, 0.112, 'body');
     eye = blk(head, 0.035, 0.02, 0.02, mats.eye, -0.045, 0.085, 0.12, 'body'); blk(head, 0.035, 0.02, 0.02, mats.eye, 0.045, 0.085, 0.12, 'body');
@@ -316,6 +320,7 @@ export function buildMech(u) {
     };
     legL = leg(-1); legR = leg(1);
   }
+  if (SG && SG.extra) SG.extra(K, { torso, shell, head, hips, BD });   // the signature machine's own silhouette
   return finish(K, { hips, torso, head, eye, sweep, armR, armL, legL, legR, legsType: legs });
 }
 
