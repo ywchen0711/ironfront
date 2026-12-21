@@ -3,7 +3,7 @@
 // own 2D canvas; only cards on screen are drawn. Drag a card to turn it; click to see it large.
 import * as THREE from './lib/three.module.min.js';
 import { ITEM } from './data.js?v=18';
-import { buildMech, poseMech, SCHEMES } from './mech3d.js?v=18';
+import { buildMech, poseMech, SCHEMES, GFX, setEnv } from './mech3d.js?v=18';
 import { SIG, SIG_ORDER } from './sig3d.js?v=18';
 import { enemyKit } from './mapgen.js?v=18';
 import { MAKERS } from './items.js?v=18';
@@ -74,12 +74,23 @@ sec('載具', '戰車、裝甲車、直升機、自走砲和防空車，以及�
 // 平滑 (預設)：畫成兩倍大再縮小，加上多重取樣，邊緣不會有鋸齒；像素：半解析度放大，跟遊戲裡一樣
 let smooth = localStorage.ifGalPixel !== '1';
 const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-gl.setPixelRatio(1); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.outputColorSpace = THREE.SRGBColorSpace;
+gl.setPixelRatio(1); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.outputColorSpace = THREE.SRGBColorSpace;
+gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.15;
+GFX.hi = smooth;
+// 反射用的環境：上亮下暗的天空，加兩塊柔光板 (金屬和座艙玻璃才有反光)
+{
+  const es = new THREE.Scene(), sky = new THREE.SphereGeometry(10, 32, 16), col = [];
+  for (let i = 0; i < sky.attributes.position.count; i++) { const y = sky.attributes.position.getY(i) / 10, c = new THREE.Color().lerpColors(new THREE.Color('#2a261f'), new THREE.Color('#9aa4b4'), Math.max(0, Math.min(1, (y + 0.3) / 1.2))); col.push(c.r, c.g, c.b); }
+  sky.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  es.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  for (const [x, y, z, k] of [[-5, 5, 4, 3], [6, 3, -3, 1.6]]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * 0.95, k * 0.88), side: THREE.DoubleSide })); pl.position.set(x, y, z); pl.lookAt(0, 0, 0); es.add(pl); }
+  setEnv(new THREE.PMREMGenerator(gl).fromScene(es, 0.03).texture);
+}
 const scn = new THREE.Scene();
 scn.add(new THREE.HemisphereLight('#c8ccd4', '#3a342a', 1.3));
 const sun = new THREE.DirectionalLight('#ffe8c8', 2.5); sun.position.set(-1.8, 3.6, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.012;
 Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1.5, near: 0.5, far: 12 }); sun.shadow.camera.updateProjectionMatrix(); scn.add(sun);
-const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.08, 72), new THREE.MeshToonMaterial({ color: '#3a3832' })); deck.position.y = -0.04; deck.receiveShadow = true; scn.add(deck);
+const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.08, 72), new THREE.MeshStandardMaterial({ color: '#3a3832', roughness: 0.8, metalness: 0.3 })); deck.position.y = -0.04; deck.receiveShadow = true; scn.add(deck);
 const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.02, 6, 96), new THREE.MeshBasicMaterial({ color: '#8a7038' })); ring.rotation.x = Math.PI / 2; scn.add(ring);
 const cmr = new THREE.PerspectiveCamera(30, 1, 0.5, 20);
 let pose = 'stance';
@@ -142,7 +153,7 @@ function build() {
   });
   $('#poses').innerHTML = Object.keys(POSES).map((k) => `<button data-pose="${k}" class="${k === pose ? 'on' : ''}">${POSES[k]}</button>`).join('') + `　<button id="smooth" class="${smooth ? '' : 'on'}">像素風</button>`;
   document.body.classList.toggle('pixel', !smooth);
-  $('#smooth').addEventListener('click', (e) => { e.stopPropagation(); smooth = !smooth; localStorage.ifGalPixel = smooth ? '0' : '1'; e.target.classList.toggle('on', !smooth); document.body.classList.toggle('pixel', !smooth); });
+  $('#smooth').addEventListener('click', (e) => { e.stopPropagation(); smooth = !smooth; GFX.hi = smooth; all.forEach((c) => { c.obj = null; }); if (zoomed) zoomed.obj = null; localStorage.ifGalPixel = smooth ? '0' : '1'; e.target.classList.toggle('on', !smooth); document.body.classList.toggle('pixel', !smooth); });
   $('#poses').addEventListener('click', (e) => { const b = e.target.closest('[data-pose]'); if (!b) return; pose = b.dataset.pose; document.querySelectorAll('[data-pose]').forEach((x) => x.classList.toggle('on', x === b)); });
   const io = new IntersectionObserver((es) => es.forEach((e) => { const c = all.find((k) => k.el === e.target); if (c) c.on = e.isIntersecting; }), { rootMargin: '100px' });
   all.forEach((c) => io.observe(c.el));

@@ -44,6 +44,69 @@ const COL = {
   e: { paint: ['#323134', '#4a494c', '#6a6764', '#8a8680', '#aaa69c'], accent: ['#262528', '#36353a', '#4c4a4c', '#625f5e', '#7c7874'], trim: '#d86a2a' },
 };
 // ---------------------------------------------------------------- weathered pixel textures
+// 細緻模式 (美術圖鑑用)：高解析度的裝甲貼圖、圓滑的圓柱、金屬與烤漆的材質 (PBR)；遊戲裡預設還是像素風
+export const GFX = { hi: false };
+function hiTex(size, paint) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); paint(g, size);
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mixC = (a, b, k) => { const A = rgb(a), B = rgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',')})`; };
+// a painted armour plate, 256 px: fine noise in the paint, a soft grime gradient, an inset panel line, chipped edges,
+// hairline scratches, rivets with a highlight, a stain running from one of them
+function armourTexHi(pal, seed) {
+  const key = 'hi' + pal.join() + seed; if (texCache.has(key)) return texCache.get(key);
+  const t = hiTex(256, (g, n) => {
+    g.fillStyle = pal[2]; g.fillRect(0, 0, n, n);
+    const img = g.getImageData(0, 0, n, n), d = img.data, base = rgb(pal[2]);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const k = (y * n + x) * 4, v = (hash(x >> 1, y >> 1, seed + 7) - 0.5) * 7 + (hash(x >> 4, y >> 4, seed + 9) - 0.5) * 6 - Math.max(0, y / n - 0.55) * 34;
+      d[k] = base[0] + v; d[k + 1] = base[1] + v; d[k + 2] = base[2] + v;
+    }
+    g.putImageData(img, 0, 0);
+    const grad = g.createLinearGradient(0, 0, 0, n); grad.addColorStop(0, 'rgba(255,255,255,0.07)'); grad.addColorStop(0.5, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(10,8,6,0.28)'); g.fillStyle = grad; g.fillRect(0, 0, n, n);
+    g.lineWidth = 3; g.strokeStyle = mixC(pal[0], '#000000', 0.3); g.strokeRect(10, 10, n - 20, n - 20);   // the inset panel line
+    g.lineWidth = 2; g.strokeStyle = pal[3]; g.beginPath(); g.moveTo(12, 13); g.lineTo(n - 12, 13); g.moveTo(13, 12); g.lineTo(13, n - 12); g.stroke();
+    g.fillStyle = pal[4]; g.fillRect(0, 0, n, 3); g.fillStyle = pal[3]; g.fillRect(0, 0, 3, n); g.fillStyle = pal[0]; g.fillRect(0, n - 3, n, 3); g.fillRect(n - 3, 0, 3, n);
+    for (let k = 0; k < 9; k++) {   // chips along the edges, bare metal with a bright rim
+      const e = Math.floor(hash(k, seed, 21) * 4), p = 20 + hash(seed, k, 22) * (n - 40), len = 6 + hash(k, k, seed) * 18, w2 = 2 + hash(k, 5, seed) * 4;
+      const [x, y, w, h] = e === 0 ? [p, 2, len, w2] : e === 1 ? [p, n - 2 - w2, len, w2] : e === 2 ? [2, p, w2, len] : [n - 2 - w2, p, w2, len];
+      g.fillStyle = '#4e525a'; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#8a8e96'; g.fillRect(x + w * 0.3, y + h * 0.3, Math.max(1, w * 0.3), Math.max(1, h * 0.3));
+    }
+    g.lineWidth = 1;
+    for (let k = 0; k < 6; k++) {   // hairline scratches
+      const x = 30 + hash(k, seed, 31) * (n - 60), y = 30 + hash(seed, k, 32) * (n - 60), a = hash(k, 3, seed) * 6.283, L = 10 + hash(k, 4, seed) * 30;
+      g.strokeStyle = 'rgba(200,205,210,0.35)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+    }
+    for (const [x, y] of [[22, 22], [n - 22, 22], [22, n - 22], [n - 22, n - 22], [n / 2, 22]]) {   // rivets
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(x + 1.5, y + 1.5, 5, 0, 6.283); g.fill();
+      g.fillStyle = pal[1]; g.beginPath(); g.arc(x, y, 5, 0, 6.283); g.fill();
+      g.fillStyle = pal[4]; g.beginPath(); g.arc(x - 1.5, y - 1.5, 2, 0, 6.283); g.fill();
+    }
+    if (hash(seed, 2, 41) > 0.3) { const sg = g.createLinearGradient(0, 28, 0, 90); sg.addColorStop(0, 'rgba(94,70,48,0.55)'); sg.addColorStop(1, 'rgba(94,70,48,0)'); g.fillStyle = sg; g.fillRect(20, 28, 4, 62); }
+  });
+  texCache.set(key, t); return t;
+}
+function metalTexHi(dark) {
+  const key = 'himetal' + dark; if (texCache.has(key)) return texCache.get(key);
+  const pal = dark ? ['#121317', '#1c1e23', '#272a30', '#353940', '#4c5058'] : ['#1c1e23', '#2a2d34', '#3a3e46', '#4e535c', '#727780'];
+  const t = hiTex(128, (g, n) => {
+    g.fillStyle = pal[2]; g.fillRect(0, 0, n, n);
+    for (let y = 0; y < n; y++) { g.fillStyle = `rgba(255,255,255,${0.02 + hash(0, y, dark ? 3 : 4) * 0.05})`; g.fillRect(0, y, n, 1); }   // brushed
+    g.fillStyle = pal[4]; g.fillRect(0, 0, n, 2); g.fillStyle = pal[0]; g.fillRect(0, n - 2, n, 2); g.fillRect(n - 2, 0, 2, n);
+    for (let y = 24; y < n - 10; y += 26) { g.fillStyle = pal[0]; g.fillRect(8, y, n - 16, 2); g.fillStyle = pal[3]; g.fillRect(8, y + 2, n - 16, 1); }
+  });
+  texCache.set(key, t); return t;
+}
+function grilleTexHi() {
+  if (texCache.has('higrille')) return texCache.get('higrille');
+  const t = hiTex(64, (g, n) => { for (let y = 0; y < n; y += 8) { g.fillStyle = '#0c0d10'; g.fillRect(0, y, n, 8); g.fillStyle = '#3a3e46'; g.fillRect(0, y, n, 3); g.fillStyle = '#5a5e68'; g.fillRect(0, y, n, 1); } });
+  texCache.set('higrille', t); return t;
+}
+let envMap = null;
+export function setEnv(t) { envMap = t; }
 function pixTex(size, paint) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); paint(g, size);
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -99,17 +162,41 @@ function decalTex(u, col) {
 const geoCache = new Map();
 // a tapered block: bottom wb x db, top wt x dt, h tall; the top can lean forward (dz) or sideways (dx)
 export function prism(wb, db, wt, dt, h, dz = 0, dx = 0) {
-  const key = `p${wb},${db},${wt},${dt},${h},${dz},${dx}`; if (geoCache.has(key)) return geoCache.get(key);
+  const key = `p${GFX.hi ? 1 : 0},${wb},${db},${wt},${dt},${h},${dz},${dx}`; if (geoCache.has(key)) return geoCache.get(key);
+  if (GFX.hi) {   // 細緻：每個邊都倒角，邊緣會接到光
+    const W = (wb + wt) / 2 || 0.001, D = (db + dt) / 2 || 0.001, H = h || 0.001, b = Math.min(0.014, 0.2 * Math.min(W, D, H));
+    const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), p = g.attributes.position, S = [W, H, D];
+    for (let i = 0; i < p.count; i++) {
+      const v = [p.getX(i), p.getY(i), p.getZ(i)].map((c, a) => (Math.abs(c) < 0.4 ? Math.sign(c) * (0.5 - b / S[a]) : c) * S[a]);
+      const inn = v.map((c, a) => Math.max(-(S[a] / 2 - b), Math.min(S[a] / 2 - b, c))), off = v.map((c, a) => c - inn[a]), L = Math.hypot(...off) || 1;
+      const q = inn.map((c, a) => c + (off[a] / L) * b), k = q[1] / H + 0.5;
+      p.setXYZ(i, q[0] * (wb + (wt - wb) * k) / W + dx * k, q[1], q[2] * (db + (dt - db) * k) / D + dz * k);
+    }
+    g.computeVertexNormals(); geoCache.set(key, g); return g;
+  }
   const g = new THREE.BoxGeometry(1, 1, 1), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const top = p.getY(i) > 0; p.setXYZ(i, p.getX(i) * (top ? wt : wb) + (top ? dx : 0), p.getY(i) * h, p.getZ(i) * (top ? dt : db) + (top ? dz : 0)); }
   g.computeVertexNormals(); geoCache.set(key, g); return g;
 }
-export function cylGeo(r1, r2, len, n = 8) { const key = `y${r1},${r2},${len},${n}`; if (!geoCache.has(key)) geoCache.set(key, new THREE.CylinderGeometry(r1, r2, len, n)); return geoCache.get(key); }
+export function cylGeo(r1, r2, len, n = 8) { if (GFX.hi) n = Math.max(24, n * 3); const key = `y${r1},${r2},${len},${n}`; if (!geoCache.has(key)) geoCache.set(key, new THREE.CylinderGeometry(r1, r2, len, n)); return geoCache.get(key); }
 
 // the materials and little builders every machine is made with (the vehicles too, in vehicle3d.js)
 export function kit(u) {
   const C = colours(u);
   const T = (map, extra = {}) => new THREE.MeshToonMaterial({ map, gradientMap: TOON, ...extra });
+  if (GFX.hi) {   // 細緻：烤漆與金屬
+    const P = (o) => new THREE.MeshStandardMaterial({ envMap, envMapIntensity: 0.55, ...o });
+    const mats = {
+      paint: P({ map: armourTexHi(C.paint, 1), roughness: 0.62, metalness: 0.28 }), paint2: P({ map: armourTexHi(C.paint, 2), roughness: 0.62, metalness: 0.28 }), accent: P({ map: armourTexHi(C.accent, 3), roughness: 0.66, metalness: 0.28 }),
+      metal: P({ map: metalTexHi(false), roughness: 0.42, metalness: 0.78 }), metalD: P({ map: metalTexHi(true), roughness: 0.5, metalness: 0.7 }), trim: P({ color: C.trim, roughness: 0.45, metalness: 0.55 }),
+      glass: P({ color: '#16303c', emissive: '#08202c', roughness: 0.08, metalness: 0.2, envMapIntensity: 1.2 }), grille: P({ map: grilleTexHi(), roughness: 0.7, metalness: 0.5 }),
+      eye: new THREE.MeshBasicMaterial({ color: '#ff4a30' }), ink: P({ color: '#121210', roughness: 0.6, metalness: 0.3 }),
+      dead: P({ color: '#2e2924', roughness: 0.9, metalness: 0.1 }), jet: new THREE.MeshBasicMaterial({ color: '#6ad0f0' }),
+      edge: P({ color: C.paint[4], roughness: 0.5, metalness: 0.4 }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    };
+    return kitWith(u, C, mats);
+  }
   const mats = {
     paint: T(armourTex(C.paint, 1)), paint2: T(armourTex(C.paint, 2)), accent: T(armourTex(C.accent, 3)),
     metal: T(metalTex(false)), metalD: T(metalTex(true)), trim: new THREE.MeshToonMaterial({ color: C.trim, gradientMap: TOON }),
@@ -119,12 +206,16 @@ export function kit(u) {
     edge: new THREE.MeshToonMaterial({ color: C.paint[4], gradientMap: TOON }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
   };
+  return kitWith(u, C, mats);
+}
+const rivetGeo = () => { if (!geoCache.has('rivet')) geoCache.set('rivet', new THREE.SphereGeometry(0.013, 12, 8)); return geoCache.get('rivet'); };
+function kitWith(u, C, mats) {
   const group = new THREE.Group(), hit = [], parts = {};
   const put = (parent, geo, mat, x, y, z, part, r) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (r) m.rotation.set(r[0] || 0, r[1] || 0, r[2] || 0); m.castShadow = true; m.receiveShadow = true; m.userData = { unit: u, part, mat }; parent.add(m); hit.push(m); (parts[part] ||= []).push(m); return m; };
   const pr = (p, dims, mat, x, y, z, part, r) => put(p, prism(...dims), mat, x, y, z, part, r);
   const blk = (p, w, h, d, mat, x, y, z, part, r) => put(p, prism(w, d, w, d, h), mat, x, y, z, part, r);
   const cyl = (p, r, len, mat, x, y, z, part, axis = 'y', n = 8, r2 = r) => put(p, cylGeo(r, r2, len, n), mat, x, y, z, part, axis === 'x' ? [0, 0, Math.PI / 2] : axis === 'z' ? [Math.PI / 2, 0, 0] : null);
-  const rivets = (p, pts, part) => { for (const [x, y, z] of pts) blk(p, 0.02, 0.02, 0.02, mats.metal, x, y, z, part); };
+  const rivets = (p, pts, part) => { for (const [x, y, z] of pts) { if (GFX.hi) put(p, rivetGeo(), mats.metal, x, y, z, part); else blk(p, 0.02, 0.02, 0.02, mats.metal, x, y, z, part); } };
   const pivot = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   return { u, C, mats, group, hit, parts, put, pr, blk, cyl, rivets, pivot };
 }

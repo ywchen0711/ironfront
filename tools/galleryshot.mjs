@@ -18,7 +18,7 @@ ok(n > 60, '卡片 ' + n);
 // 每一區捲到畫面上，等它畫完，截圖並檢查有沒有畫出東西
 const secs = await page.evaluate(() => window.__gallery.SECTIONS.length);
 for (let i = 0; i < secs; i++) {
-  await page.evaluate((i) => { document.getElementById('s' + i).scrollIntoView(); window.scrollBy(0, -60); }, i); await wait(1500);
+  await page.evaluate((i) => { document.getElementById('s' + i).scrollIntoView(); window.scrollBy(0, -60); }, i); await wait(3000);
   const r = await page.evaluate((i) => { const S = window.__gallery.SECTIONS[i]; return S.cards.map((c) => { if (!c.obj) return 0; const g = c.cv.getContext('2d'), d = g.getImageData(0, 0, c.cv.width, c.cv.height).data; let n = 0; for (let k = 3; k < d.length; k += 16) if (d[k] > 0) n++; return n; }); }, i);
   const blank = r.filter((v) => v < 50).length;
   ok(blank === 0 || r.length > 8 && blank <= 3, 'section ' + i + ' 畫出 ' + (r.length - blank) + '/' + r.length);
