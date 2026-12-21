@@ -71,14 +71,16 @@ sec('載具', '戰車、裝甲車、直升機、自走砲和防空車，以及�
 ]);
 
 // ---------------------------------------------------------------- the renderer
-const gl = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
-gl.setPixelRatio(1); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.BasicShadowMap; gl.outputColorSpace = THREE.SRGBColorSpace;
+// 平滑 (預設)：畫成兩倍大再縮小，加上多重取樣，邊緣不會有鋸齒；像素：半解析度放大，跟遊戲裡一樣
+let smooth = localStorage.ifGalPixel !== '1';
+const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+gl.setPixelRatio(1); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.outputColorSpace = THREE.SRGBColorSpace;
 const scn = new THREE.Scene();
 scn.add(new THREE.HemisphereLight('#c8ccd4', '#3a342a', 1.3));
-const sun = new THREE.DirectionalLight('#ffe8c8', 2.5); sun.position.set(-1.8, 3.6, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.012;
+const sun = new THREE.DirectionalLight('#ffe8c8', 2.5); sun.position.set(-1.8, 3.6, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.012;
 Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1.5, near: 0.5, far: 12 }); sun.shadow.camera.updateProjectionMatrix(); scn.add(sun);
-const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.08, 24), new THREE.MeshToonMaterial({ color: '#3a3832' })); deck.position.y = -0.04; deck.receiveShadow = true; scn.add(deck);
-const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.02, 4, 32), new THREE.MeshBasicMaterial({ color: '#8a7038' })); ring.rotation.x = Math.PI / 2; scn.add(ring);
+const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.08, 72), new THREE.MeshToonMaterial({ color: '#3a3832' })); deck.position.y = -0.04; deck.receiveShadow = true; scn.add(deck);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.02, 6, 96), new THREE.MeshBasicMaterial({ color: '#8a7038' })); ring.rotation.x = Math.PI / 2; scn.add(ring);
 const cmr = new THREE.PerspectiveCamera(30, 1, 0.5, 20);
 let pose = 'stance';
 const POSES = { stance: '戰鬥姿勢', idle: '待機', walk: '走路', aim: '瞄準' };
@@ -102,7 +104,9 @@ function make(c) {
 }
 function draw(c, t) {
   if (!c.obj) c.obj = make(c);
-  const { u, m, holder, fit } = c.obj, cv = c.cv, w = cv.width, h = cv.height, px = c.big && c === zoomed ? 2 : 2;
+  const { u, m, holder, fit } = c.obj, cv = c.cv, css = c.css || 240, k = smooth ? 2 : 1;
+  if (cv.width !== css * k) cv.width = cv.height = css * k;
+  const w = cv.width, h = cv.height, px = smooth ? 1 : 2;
   const rw = Math.round(w / px), rh = Math.round(h / px);
   if (gl.domElement.width !== rw || gl.domElement.height !== rh) gl.setSize(rw, rh, false);
   cmr.aspect = rw / rh; cmr.position.set(0, fit.y + fit.d * 0.32, fit.d); cmr.lookAt(0, fit.y, 0); cmr.updateProjectionMatrix();
@@ -110,7 +114,7 @@ function draw(c, t) {
   poseMech(m, u, poseOf(c, t));
   gl.render(scn, cmr);
   scn.remove(holder);
-  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, w, h); g.drawImage(gl.domElement, 0, 0, rw, rh, 0, 0, w, h);
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = smooth; g.clearRect(0, 0, w, h); g.drawImage(gl.domElement, 0, 0, rw, rh, 0, 0, w, h);
 }
 
 // ---------------------------------------------------------------- the page
@@ -118,7 +122,7 @@ const all = [];
 let zoomed = null;
 function cardEl(c, host) {
   const el = document.createElement('div'); el.className = 'card' + (c.big ? ' big' : '');
-  const cv = document.createElement('canvas'); cv.width = c.big ? 320 : 240; cv.height = c.big ? 320 : 240;
+  const cv = document.createElement('canvas'); c.css = c.big ? 320 : 240; cv.width = cv.height = c.css;
   el.appendChild(cv);
   el.insertAdjacentHTML('beforeend', `<div class="cap"><b>${c.t}</b>${c.s ? `<span>${c.s}</span>` : ''}${c.d ? `<p>${c.d}</p>` : ''}</div>`);
   host.appendChild(el);
@@ -136,7 +140,9 @@ function build() {
     main.appendChild(h); S.cards.forEach((c) => cardEl(c, h.querySelector('.grid')));
     nav.insertAdjacentHTML('beforeend', `<a href="#s${i}">${S.title}</a>`);
   });
-  $('#poses').innerHTML = Object.keys(POSES).map((k) => `<button data-pose="${k}" class="${k === pose ? 'on' : ''}">${POSES[k]}</button>`).join('');
+  $('#poses').innerHTML = Object.keys(POSES).map((k) => `<button data-pose="${k}" class="${k === pose ? 'on' : ''}">${POSES[k]}</button>`).join('') + `　<button id="smooth" class="${smooth ? '' : 'on'}">像素風</button>`;
+  document.body.classList.toggle('pixel', !smooth);
+  $('#smooth').addEventListener('click', (e) => { e.stopPropagation(); smooth = !smooth; localStorage.ifGalPixel = smooth ? '0' : '1'; e.target.classList.toggle('on', !smooth); document.body.classList.toggle('pixel', !smooth); });
   $('#poses').addEventListener('click', (e) => { const b = e.target.closest('[data-pose]'); if (!b) return; pose = b.dataset.pose; document.querySelectorAll('[data-pose]').forEach((x) => x.classList.toggle('on', x === b)); });
   const io = new IntersectionObserver((es) => es.forEach((e) => { const c = all.find((k) => k.el === e.target); if (c) c.on = e.isIntersecting; }), { rootMargin: '100px' });
   all.forEach((c) => io.observe(c.el));
@@ -147,7 +153,7 @@ function zoom(c) {
   const box = $('#zoom'); box.hidden = false;
   const z = { ...c, big: 1, spin: c.spin, obj: null };
   box.innerHTML = `<div class="zin"><canvas width="640" height="640"></canvas><div class="cap"><b>${c.t}</b>${c.s ? `<span>${c.s}</span>` : ''}${c.d ? `<p>${c.d}</p>` : ''}<table>${['body', 'armL', 'armR', 'legs', 'wR', 'wL', 'sh'].filter((k) => c.u[k]).map((k) => `<tr><td>${{ body: '機身', armL: '左臂', armR: '右臂', legs: '腿部', wR: '右手', wL: '左手', sh: '肩部' }[k]}</td><td>${nm(c.u[k])}</td></tr>`).join('')}</table><p class="hint">拖曳旋轉，點外面關閉</p></div></div>`;
-  z.cv = box.querySelector('canvas'); z.on = true;
+  z.cv = box.querySelector('canvas'); z.css = 640; z.on = true;
   z.cv.addEventListener('pointerdown', (e) => { z.drag = { x: e.clientX }; z.cv.setPointerCapture(e.pointerId); e.stopPropagation(); });
   z.cv.addEventListener('pointermove', (e) => { if (!z.drag) return; z.spin += (e.clientX - z.drag.x) * 0.012; z.drag.x = e.clientX; });
   z.cv.addEventListener('pointerup', () => { z.drag = null; });

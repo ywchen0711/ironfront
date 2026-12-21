@@ -22,7 +22,8 @@
     .grid { display: flex; flex-wrap: wrap; gap: 12px; }
     .card { width: 240px; background: #1e2228; border: 1px solid #343840; }
     .card.big { width: 320px; }
-    .card canvas, .zin canvas { display: block; width: 100%; image-rendering: pixelated; cursor: grab; background: radial-gradient(#2c323a, #1a1d22 70%); }
+    .card canvas, .zin canvas { display: block; width: 100%; cursor: grab; background: radial-gradient(#2c323a, #1a1d22 70%); }
+    body.pixel .card canvas, body.pixel .zin canvas { image-rendering: pixelated; }
     .cap { padding: 6px 9px 9px; font-size: 13px; }
     .cap b { display: block; color: #ecdcaa; font-size: 14px; }
     .cap span { color: #8a9aa8; font-size: 12px; }
