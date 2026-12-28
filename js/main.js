@@ -115,9 +115,17 @@ function title() {
   const M = sv && CAMPAIGN[Math.min(sv.mi, CAMPAIGN.length - 1)];
   $('#screen').innerHTML = `<div class="title"><div class="logo">${t.title}</div><p>${t.sub}</p>
     ${sv ? `<button class="big" data-act="continue">${t.cont}<small>${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${Math.min(sv.mi + 1, CAMPAIGN.length)}・${esc(L(M))}</small></button>` : ''}
-    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button><button class="small" data-act="gfx">🎨 ${prefs.lang === 'en' ? (GFX.hi ? 'Graphics: detailed' : 'Graphics: pixel') : (GFX.hi ? '畫質：細緻' : '畫質：像素')}</button><button class="small" data-act="music">🎵 ${prefs.lang === 'en' ? (musicEnabled() ? 'Music: on' : 'Music: off') : (musicEnabled() ? '音樂：開' : '音樂：關')}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
+    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button><button class="small" data-act="gfx">🎨 ${prefs.lang === 'en' ? (GFX.hi ? 'Graphics: detailed' : 'Graphics: pixel') : (GFX.hi ? '畫質：細緻' : '畫質：像素')}</button><button class="small" data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button><button class="small" data-act="music">🎵 ${prefs.lang === 'en' ? (musicEnabled() ? 'Music: on' : 'Music: off') : (musicEnabled() ? '音樂：開' : '音樂：關')}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
   $('#screen').hidden = false;
 }
+// 戰史資料庫：全螢幕框架打開，關掉後回到原本的畫面
+function openCodex() {
+  if (document.getElementById('codexFrame')) return;
+  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=21';
+  f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#121418';
+  document.body.appendChild(f); sfx('click');
+}
+window.addEventListener('message', (e) => { if (e.data && e.data.ifCodex === 'close') { const f = document.getElementById('codexFrame'); if (f) f.remove(); } });
 function newGame() { S = { mi: 0, money: START.money, roster: START.roster.map((r) => ({ ...r, lv: PILOTS[r.pilot].lv, exp: 0 })), inv: { ...START.inv }, patrols: 0, chSeen: -1 }; save(); briefing(); }
 
 // ---------------------------------------------------------------- the story between battles
@@ -195,7 +203,7 @@ function base() {
   const P = M.drawn ? { win: { type: M.win, turns: 0 } } : { win: { type: M.obj || 'all', turns: M.turns || 0 } };
   $('#screen').innerHTML = `<div class="base"><header><h2>${t.base}</h2><span class="money">💰 ${S.money.toLocaleString()}</span><button class="small" data-act="lang">🌐 ${t.lang}</button></header>
     <div class="next">${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${S.mi + 1}${colon()}<b>${esc(L(M))}</b> — ${esc(M.drawn && M.win === 'boss' ? t.winBoss(L(PILOTS[M.foes.find((f) => f.boss).pilot])) : M.obj === 'boss' ? t.winBoss(L(PILOTS[M.boss.pilot])) : objText(P.win))}${M.weather || WX_OF[M.id] ? `・${t.wx[M.weather || WX_OF[M.id]]}` : ''}</div>
-    <div class="tabs"><button class="${baseTab === 'hangar' ? 'on' : ''}" data-tab="hangar">🔧 ${t.hangar}</button><button class="${baseTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t.shop}</button></div>
+    <div class="tabs"><button class="${baseTab === 'hangar' ? 'on' : ''}" data-tab="hangar">🔧 ${t.hangar}</button><button class="${baseTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t.shop}</button><button data-act="codex">📖 ${prefs.lang === 'en' ? 'Archive' : '資料庫'}</button></div>
     ${body}<div class="go"><button class="big" data-act="sortie" ${over.length ? 'disabled' : ''}>▶ ${t.sortie}${over.length ? `<small>${over.map((x) => L(PILOTS[x.pilot])).join(', ')}${colon()}${t.overweight}</small>` : ''}</button>
     <button class="big ghost" data-act="patrol" ${over.length ? 'disabled' : ''}>🧭 ${t.patrol}<small>${t.patrolHint}</small></button></div></div>`;
   $('#screen').hidden = false;
@@ -583,6 +591,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'new') { if (!loadSave() || confirm(T().newGame)) newGame(); }
   else if (a === 'continue') { S = loadSave(); if (S.chSeen == null) S.chSeen = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)].ch; base(); }
   else if (a === 'title') title();
+  else if (a === 'codex') openCodex();
   else if (a === 'music') { setMusic(!musicEnabled()); if (musicEnabled()) playMusic('title'); title(); }
   else if (a === 'gfx') { prefs.gfx = GFX.hi ? 'pixel' : 'hi'; savePrefs(); location.reload(); }
   else if (a === 'lang') { prefs.lang = prefs.lang === 'en' ? 'zh' : 'en'; savePrefs(); document.documentElement.lang = prefs.lang === 'en' ? 'en' : 'zh-Hant'; mode === 'base' ? base() : title(); }
