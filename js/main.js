@@ -121,7 +121,7 @@ function title() {
 // 戰史資料庫：全螢幕框架打開，關掉後回到原本的畫面
 function openCodex() {
   if (document.getElementById('codexFrame')) return;
-  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=21';
+  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=22';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#121418';
   document.body.appendChild(f); sfx('click');
 }

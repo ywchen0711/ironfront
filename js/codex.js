@@ -57,7 +57,7 @@ function showModel(cv, spec) {
   if (!spec) return;
   const u = { ...BASE, ...spec, hp: { ...HP } };
   const m = buildMech(u); m.bar.visible = m.star.visible = m.mark.visible = false;
-  const holder = new THREE.Group(); holder.add(m.group); poseMech(m, u, { t: 0, stance: 1 });
+  const holder = new THREE.Group(); holder.add(m.group); poseMech(m, u, { t: 0 });
   const box = new THREE.Box3().setFromObject(m.group), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const r = Math.max(size.y * 0.62, Math.hypot(size.x, size.z) * 0.5, 0.6);
   view = { u, m, holder, fit: { y: Math.max(0.45, mid.y), d: (r / Math.tan((15 * Math.PI) / 180)) * 1.05 }, spin: -0.5, drag: null, cv };
@@ -74,7 +74,7 @@ function loop() {
   if (gl.domElement.width !== cv.width || gl.domElement.height !== cv.height) gl.setSize(w, h, false);
   if (!view.drag) view.spin += 0.006;
   const { fit } = view; cmr.aspect = w / h; cmr.position.set(0, fit.y + fit.d * 0.32, fit.d); cmr.lookAt(0, fit.y, 0); cmr.updateProjectionMatrix();
-  view.holder.rotation.y = view.spin; poseMech(view.m, view.u, { t, stance: 1, sway: Math.sin(t * 1.25) });
+  view.holder.rotation.y = view.spin; poseMech(view.m, view.u, { t });
   gl.render(scn, cmr);
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(gl.domElement, 0, 0, cv.width, cv.height);
 }
