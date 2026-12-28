@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=20';
-import { TOON } from './world3d.js?v=20';
-import { hash } from './render.js?v=20';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=20';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=20';
+import { ITEM } from './data.js?v=21';
+import { TOON } from './world3d.js?v=21';
+import { hash } from './render.js?v=21';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=21';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=21';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {

@@ -1,18 +1,19 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=20';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=20';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=20';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=20';
-import { STORY } from './story/index.js?v=20';
-import { plan } from './ai.js?v=20';
-import { drawBattleFx, flyOf } from './render.js?v=20';
-import * as B3 from './battle3d.js?v=20';
-import * as Doll from './doll.js?v=20';
-import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=20';
-import { SIG } from './sig3d.js?v=20';
-import * as W3 from './world3d.js?v=20';
-import { sfx, setMute, muted } from './sfx.js?v=20';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=21';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=21';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=21';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=21';
+import { STORY } from './story/index.js?v=21';
+import { plan } from './ai.js?v=21';
+import { drawBattleFx, flyOf } from './render.js?v=21';
+import * as B3 from './battle3d.js?v=21';
+import * as Doll from './doll.js?v=21';
+import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=21';
+import { SIG } from './sig3d.js?v=21';
+import * as W3 from './world3d.js?v=21';
+import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=21';
+const battleTrack = () => (B && B.M && CAMPAIGN.indexOf(B.M) >= Math.floor(CAMPAIGN.length / 2) ? 'battle2' : 'battle');
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
 const KEY = 'ironfront.save', GAME = 'ironfront';
@@ -110,11 +111,11 @@ function objText(win) {
   }
 }
 function title() {
-  mode = 'title'; hideAll(); const t = T(), sv = loadSave();
+  mode = 'title'; hideAll(); playMusic('title'); const t = T(), sv = loadSave();
   const M = sv && CAMPAIGN[Math.min(sv.mi, CAMPAIGN.length - 1)];
   $('#screen').innerHTML = `<div class="title"><div class="logo">${t.title}</div><p>${t.sub}</p>
     ${sv ? `<button class="big" data-act="continue">${t.cont}<small>${esc(L(CHAPTERS[M.ch]))}・${t.mission} ${Math.min(sv.mi + 1, CAMPAIGN.length)}・${esc(L(M))}</small></button>` : ''}
-    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button><button class="small" data-act="gfx">🎨 ${prefs.lang === 'en' ? (GFX.hi ? 'Graphics: detailed' : 'Graphics: pixel') : (GFX.hi ? '畫質：細緻' : '畫質：像素')}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
+    <button class="big ${sv ? 'ghost' : ''}" data-act="new">${t.start}</button><button class="small" data-act="lang">🌐 ${t.lang}</button><button class="small" data-act="gfx">🎨 ${prefs.lang === 'en' ? (GFX.hi ? 'Graphics: detailed' : 'Graphics: pixel') : (GFX.hi ? '畫質：細緻' : '畫質：像素')}</button><button class="small" data-act="music">🎵 ${prefs.lang === 'en' ? (musicEnabled() ? 'Music: on' : 'Music: off') : (musicEnabled() ? '音樂：開' : '音樂：關')}</button><a class="small" href="gallery.html" style="display:inline-block;margin-left:8px;color:#b8c0a0">🖼 ${prefs.lang === 'en' ? 'Art gallery' : '美術圖鑑'}</a></div>`;
   $('#screen').hidden = false;
 }
 function newGame() { S = { mi: 0, money: START.money, roster: START.roster.map((r) => ({ ...r, lv: PILOTS[r.pilot].lv, exp: 0 })), inv: { ...START.inv }, patrols: 0, chSeen: -1 }; save(); briefing(); }
@@ -130,7 +131,7 @@ async function story(ls) {
   box.hidden = true;
 }
 async function chapterCard(ch) {
-  hideAll(); mode = 'brief';
+  hideAll(); mode = 'brief'; playMusic('brief');
   $('#screen').innerHTML = `<div class="brief chap"><h1>${esc(L(CHAPTERS[ch]))}</h1></div>`; $('#screen').hidden = false;
   await wait(400); await story(lines(STORY.intro[ch]));
 }
@@ -151,7 +152,7 @@ async function briefing() {
   // a new chapter opens with its title and a page from the war
   if (M.ch !== S.chSeen) { S.chSeen = M.ch; save(); await chapterCard(M.ch); }
   for (const id of M.joinBefore || []) addPilot(id);
-  hideAll(); mode = 'brief';
+  hideAll(); mode = 'brief'; playMusic('brief');
   $('#screen').innerHTML = `<div class="brief"><small>${esc(L(CHAPTERS[M.ch]))}・${T().mission} ${S.mi + 1}</small><h1>${esc(L(M))}</h1></div>`; $('#screen').hidden = false;
   await story(lines(storyOf(M).brief));
   base();
@@ -169,7 +170,7 @@ function deployList(M) {
 const SLOT_ORDER = ['body', 'armR', 'armL', 'legs', 'wR', 'wL', 'sh', 'acc'];
 const slotName = (r, s) => (s === 'acc' ? T().acc : clsOf(r) === 'wanzer' ? T()[s] : T().vs[s]);
 function base() {
-  mode = 'base'; hideAll(); const t = T(), M = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)];
+  mode = 'base'; hideAll(); playMusic('base'); const t = T(), M = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)];
   const over = S.roster.filter((r) => weight(r) > power(r));
   let body = '';
   if (baseTab === 'hangar') {
@@ -240,7 +241,7 @@ function sortie(patrolSpec) {
   for (const o of P.objs || []) { const u = makeUnit({ pilot: o.kind === 'truck' ? 'elise' : 'grunt', lv: 1, ...OBJ_LOADOUT[o.kind] }, o.side, o.x, o.y, { obj: true, objTier: M.tier || 1, objMul: o.side === 'p' ? (o.kind === 'truck' ? 1.5 : 1.8) : 1 }); u.dir = o.side === 'p' ? Math.PI : 0; B.units.push(u); }
   for (const f of P.foes) { const u = makeUnit(f, 'e', f.x, f.y, { boss: !!f.boss, hold: !!f.hold, face: -1 }); u.dir = 0; B.units.push(u); }
   hideAll(); mode = 'battle'; resize(); W3.load(B);
-  $('#hud').hidden = false; hud(); sfx('start');
+  $('#hud').hidden = false; hud(); sfx('start'); playMusic(battleTrack());
   banner(`${T().phaseP}${P.weather && P.weather !== 'clear' && P.weather !== 'dusk' ? '・' + T().wx[P.weather] : ''}`);
   B.auto = !!prefs.auto; if (B.auto) setTimeout(autoTurn, 1200);
 }
@@ -334,7 +335,7 @@ function battleScene(r, hpA, hpD) {
     const W2 = w.w, fx2 = W2.fx || (W2.cat === 'long' ? 'missile' : W2.cat === 'melee' ? 'melee' : 'bullet'), probe = { fx: fx2, cat: W2.cat };
     t += (W2.cat === 'melee' ? 0.9 : 0.6) + flyOf(probe);
     vol.hits.forEach((h, i) => {
-      const e = { at: t, from, cat: W2.cat, fx: fx2, ...h, n: n++ };
+      const e = { at: t, from, cat: W2.cat, fx: fx2, fam: W2.fam, ...h, n: n++ };
       if (i === 0) { if (vol.skill) e.callA = L(SKILLS[vol.skill]); if (vol.dskill) e.callD = L(SKILLS[vol.dskill]); if (vol.flank && vol.flank !== 'front') e.callF = vol.flank === 'back' ? T().flankBack : T().flankSide; }
       ev.push(e);
       t += W2.cat === 'long' ? 0.8 : W2.cat === 'melee' ? 1.0 : fx2 === 'flame' ? 0.2 : fx2 === 'shell' ? 0.6 : 0.13;
@@ -361,8 +362,10 @@ function battleScene(r, hpA, hpD) {
     const tick = () => {
       if (done) return;
       const tt = (performance.now() - sc.t0) / 1000;
-      for (const e of ev) if (tt >= e.at && !fired.has(e.n)) { fired.add(e.n); if (!e.miss) { const side = e.from === 'L' ? 'hpR' : 'hpL'; sc[side][e.part] = Math.max(0, sc[side][e.part] - e.dmg); if (e.crash) sc[side].body = 0; sfx(e.cat === 'long' || e.fx === 'shell' || e.fx === 'artillery' || e.fx === 'rocket' ? 'boom' : e.cat === 'melee' ? 'clang' : 'hit'); } else sfx('miss'); }
-      for (const e of ev) if (!fired.has('s' + e.n) && e.cat !== 'melee' && tt >= e.at - flyOf(e)) { fired.add('s' + e.n); sfx(['missile', 'rocket', 'artillery', 'grenade'].includes(e.fx) ? 'launch' : 'shot'); }
+      for (const e of ev) if (tt >= e.at && !fired.has(e.n)) { fired.add(e.n); if (!e.miss) { const side = e.from === 'L' ? 'hpR' : 'hpL'; sc[side][e.part] = Math.max(0, sc[side][e.part] - e.dmg); if (e.crash) sc[side].body = 0; const so = { fx: e.fx, fam: e.fam, cat: e.cat, pan: e.from === 'L' ? 0.35 : -0.35 }; sfx('hit', 1, so); if (e.broke) setTimeout(() => sfx('broke', 1, so), 60); } else sfx('miss', 1, { fx: e.fx, cat: e.cat, pan: e.from === 'L' ? 0.3 : -0.3 }); }
+      for (const e of ev) if (!fired.has('s' + e.n) && e.cat !== 'melee' && tt >= e.at - flyOf(e)) { fired.add('s' + e.n); sfx('shot', 1, { fx: e.fx, fam: e.fam, cat: e.cat, fly: flyOf(e), pan: e.from === 'L' ? -0.35 : 0.35 }); }
+      for (const e of ev) if (e.cat === 'melee' && !fired.has('w' + e.n) && tt >= e.at - 0.22) { fired.add('w' + e.n); sfx('swing', 1, { pan: e.from === 'L' ? -0.2 : 0.2 }); }
+      for (const s2 of ['L', 'R']) if (sc.dead[s2] && tt >= sc.deadAt && !fired.has('d' + s2)) { fired.add('d' + s2); sfx('boom', 1, { pan: s2 === 'L' ? -0.35 : 0.35 }); }
       if (tt >= end) finish(); else requestAnimationFrame(tick);
     };
     tick();
@@ -426,7 +429,7 @@ function spawnReinforcements() {
   return true;
 }
 async function enemyTurn() {
-  B.phase = 'e'; B.busy = true; hud(); banner(T().phaseE); await wait(900);
+  B.phase = 'e'; B.busy = true; hud(); banner(T().phaseE); playMusic('enemy'); await wait(900);
   if (spawnReinforcements()) { banner(T().reinf); sfx('start'); await wait(1000); }
   await statusTick('e');
   let o = over(); if (o) { B.busy = false; return endBattle(o); }
@@ -443,7 +446,7 @@ async function enemyTurn() {
   await statusTick('p');
   B.busy = false;
   o = over(); if (o) return endBattle(o);
-  hud(); banner(T().phaseP); sfx('start');
+  hud(); banner(T().phaseP); sfx('start'); playMusic(battleTrack());
   if (B.auto) setTimeout(autoTurn, 700);
 }
 function centreOn(u) { W3.focus(u.x, u.y); }
@@ -580,6 +583,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'new') { if (!loadSave() || confirm(T().newGame)) newGame(); }
   else if (a === 'continue') { S = loadSave(); if (S.chSeen == null) S.chSeen = CAMPAIGN[Math.min(S.mi, CAMPAIGN.length - 1)].ch; base(); }
   else if (a === 'title') title();
+  else if (a === 'music') { setMusic(!musicEnabled()); if (musicEnabled()) playMusic('title'); title(); }
   else if (a === 'gfx') { prefs.gfx = GFX.hi ? 'pixel' : 'hi'; savePrefs(); location.reload(); }
   else if (a === 'lang') { prefs.lang = prefs.lang === 'en' ? 'zh' : 'en'; savePrefs(); document.documentElement.lang = prefs.lang === 'en' ? 'en' : 'zh-Hant'; mode === 'base' ? base() : title(); }
   else if (b.dataset.tab) { baseTab = b.dataset.tab; base(); }
