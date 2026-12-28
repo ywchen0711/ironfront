@@ -94,3 +94,6 @@ button.ghost { background: #6e6c56; }
 
 /* 細緻畫質：畫面不再用像素放大 */
 body.fine #gl, body.fine #cv, body.fine canvas.doll { image-rendering: auto; }
+
+.pstats { color: #b8b49a; font-size: 13px; margin: -4px 0 12px; } .pstats div { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 4px; } .pstats b { color: #ece4c6; }
+.pstats .rk0 { color: #9a8f80; } .pstats .rk1 { color: #bdb39c; } .pstats .rk3 { color: #9cb886; } .pstats .rk4 { color: #c9b26a; } .pstats .rk5 { color: #d59a5e; }

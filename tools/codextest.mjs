@@ -16,7 +16,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
 await page.goto('http://local.test/'); await page.evaluate(() => { localStorage.removeItem('ironfront.save'); localStorage.removeItem('ironfront.codexSpoil'); });
 await page.goto("http://local.test/codex.html"); await wait(2500); if (!(await page.evaluate(() => !!window.__codex))) { console.log("ERRS", errs); process.exit(1); }
 const tabs = await page.evaluate(() => window.__codex.TABS.map((t) => ({ id: t.id, n: t.groups.reduce((s, g) => s + g.items.length, 0) })));
-ok(tabs.length === 6, 'tabs: ' + tabs.map((t) => t.id + '(' + t.n + ')').join(' '));
+ok(tabs.length === 7, 'tabs: ' + tabs.map((t) => t.id + '(' + t.n + ')').join(' '));
 await page.click('[data-tab="story"]'); await wait(300);
 ok(await page.evaluate(() => document.querySelectorAll('#list .it.lock').length === 9), 'no save: 9 of 10 chapters locked');
 await page.click('[data-tab="people"]'); await wait(300);

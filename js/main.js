@@ -1,18 +1,19 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=21';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf } from './rules.js?v=21';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=21';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=21';
-import { STORY } from './story/index.js?v=21';
-import { plan } from './ai.js?v=21';
-import { drawBattleFx, flyOf } from './render.js?v=21';
-import * as B3 from './battle3d.js?v=21';
-import * as Doll from './doll.js?v=21';
-import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=21';
-import { SIG } from './sig3d.js?v=21';
-import * as W3 from './world3d.js?v=21';
-import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=21';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=22';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva } from './rules.js?v=22';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=22';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=22';
+import { STORY } from './story/index.js?v=22';
+import { plan } from './ai.js?v=22';
+import { drawBattleFx, flyOf } from './render.js?v=22';
+import * as B3 from './battle3d.js?v=22';
+import * as Doll from './doll.js?v=22';
+import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=22';
+import { SIG } from './sig3d.js?v=22';
+import * as W3 from './world3d.js?v=22';
+import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=22';
+import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=22';
 const battleTrack = () => (B && B.M && CAMPAIGN.indexOf(B.M) >= Math.floor(CAMPAIGN.length / 2) ? 'battle2' : 'battle');
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
@@ -121,7 +122,7 @@ function title() {
 // 戰史資料庫：全螢幕框架打開，關掉後回到原本的畫面
 function openCodex() {
   if (document.getElementById('codexFrame')) return;
-  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=22';
+  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=23';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#121418';
   document.body.appendChild(f); sfx('click');
 }
@@ -175,6 +176,13 @@ function deployList(M) {
   if (d.length < n) for (let i = 0; i < S.roster.length && d.length < n; i++) if (!d.includes(i)) d.push(i);
   return d.slice(0, n);
 }
+// 駕駛員的個人能力與武器熟練度（機庫裡顯示）
+function pilotBox(r) {
+  const en = prefs.lang === 'en', u = { pilot: r.pilot, lv: r.lv, prof: r.prof };
+  const st = STATS.map((x) => `<span title="${esc(en ? x.en : x.note)}">${en ? x.en : x.zh} <b>${statShow(u, x.k)}</b></span>`).join('');
+  const pf = PROF_KEYS.map((g) => { const rk = profRank(u, g), pts = (r.prof || {})[g], nx = RANK_PTS[rk + 1]; return `<span title="${pts != null && nx ? `${pts} / ${nx}` : ''}">${en ? PROF[g].en : PROF[g].zh} <b class="rk${rk}">${RANKS[rk]}</b></span>`; }).join('');
+  return `<div class="pstats"><div>${st}</div><div>${pf}</div></div>`;
+}
 const SLOT_ORDER = ['body', 'armR', 'armL', 'legs', 'wR', 'wL', 'sh', 'acc'];
 const slotName = (r, s) => (s === 'acc' ? T().acc : clsOf(r) === 'wanzer' ? T()[s] : T().vs[s]);
 function base() {
@@ -187,8 +195,8 @@ function base() {
       ${S.roster.length > slotsOf(M) ? `<div class="deploy"><span>${t.deploy}${colon()}<small>${t.deployHint(slotsOf(M))}</small></span>${S.roster.map((x, i) => `<button class="dp ${d.includes(i) ? 'on' : ''}" data-dp="${i}">${d.includes(i) ? '✔' : '・'} ${esc(L(PILOTS[x.pilot]))}</button>`).join('')}</div>` : ''}
       <div class="bay"><div class="dollbox"><div id="doll"></div><div class="paints"><span>${t.paint}</span>${SIG[r.pilot] ? `<button class="sw ${!r.paint || r.paint === 'sig' ? 'on' : ''}" data-paint="sig" title="${esc(L({ zh: '專屬塗裝：' + SIG[r.pilot].zh, en: 'Signature paint: ' + SIG[r.pilot].en }))}" style="background:${SIG[r.pilot].scheme.paint[3]};outline:1px solid ${SIG[r.pilot].scheme.trim}"></button>` : ''}${SCHEMES.map((k) => `<button class="sw ${(r.paint || (SIG[r.pilot] ? 'sig' : 'olive')) === k ? 'on' : ''}" data-paint="${k}" title="${esc(L(PAINT_NAMES[k]))}" style="background:${schemeColour(k)}"></button>`).join('')}</div></div>
       <div class="slots">${SLOT_ORDER.filter((s) => !(cls === 'spg' && s === 'wL')).map((s) => slotRow(r, s)).join('')}</div></div>
-      <div class="wbar ${weight(r) > power(r) ? 'bad' : ''}">${t.weight} ${weight(r)} / ${t.power} ${power(r)}${weight(r) > power(r) ? ' — ' + t.overweight : ''}<i style="width:${Math.min(100, weight(r) / power(r) * 100)}%"></i></div>
-      <div class="stats">${t.cls[cls]}・${t.armour} ${t.arm3[ITEM[r.body].armour || 'M']}・${t.moveN} ${ITEM[r.legs].move + (r.acc ? ITEM[r.acc].move || 0 : 0)}・${t.eva} ${ITEM[r.legs].eva}・HP ${PARTS.map((p) => ITEM[r[p]].hp).join(' / ')}${(PILOTS[r.pilot].skills || []).length ? `・★ ${PILOTS[r.pilot].skills.map((k) => `${L(SKILLS[k])}${r.lv < SKILLS[k].lv ? `(${t.lv}${SKILLS[k].lv})` : ''}`).join(' ')}` : ''}</div>`;
+      <div class="wbar ${weight(r) > power(r) ? 'bad' : ''}">${t.weight} ${weight(r)} / ${t.power} ${power(r)}${weight(r) > power(r) ? ' — ' + t.overweight : loadEva(r) ? (prefs.lang === 'en' ? ` — light load, evasion +${loadEva(r)}` : `　輕裝：迴避 +${loadEva(r)}`) : ''}<i style="width:${Math.min(100, weight(r) / power(r) * 100)}%"></i></div>
+      <div class="stats">${t.cls[cls]}・${t.armour} ${t.arm3[ITEM[r.body].armour || 'M']}・${t.moveN} ${ITEM[r.legs].move + (r.acc ? ITEM[r.acc].move || 0 : 0)}・${t.eva} ${ITEM[r.legs].eva}・HP ${PARTS.map((p) => ITEM[r[p]].hp).join(' / ')}${(PILOTS[r.pilot].skills || []).length ? `・★ ${PILOTS[r.pilot].skills.map((k) => `${L(SKILLS[k])}${r.lv < SKILLS[k].lv ? `(${t.lv}${SKILLS[k].lv})` : ''}`).join(' ')}` : ''}</div>${pilotBox(r)}`;
   } else {
     const cats = Object.keys(t.shopCats), tier = curTier();
     const inCat = (x) => ({ body: x.kind === 'body' && x.cls === 'wanzer', arm: x.kind === 'arm', legs: x.kind === 'legs', hand: x.kind === 'weapon' && x.cat !== 'long' && !x.veh, shoulder: x.kind === 'weapon' && x.cat === 'long' && !x.veh,
@@ -529,7 +537,7 @@ async function endBattle(o) {
   const t = T(), M = B.M;
   if (o === 'win') {
     sfx('win'); S.money += M.reward;
-    for (const u of B.units.filter((x) => x.side === 'p' && !x.obj)) { const r = S.roster[u.ri]; if (r) { r.lv = u.lv; r.exp = u.exp; } }
+    for (const u of B.units.filter((x) => x.side === 'p' && !x.obj)) { const r = S.roster[u.ri]; if (r) { r.lv = u.lv; r.exp = u.exp; r.prof = { ...u.prof }; } }
     const got = salvage();
     const loot = got.length ? `<p class="loot">${t.salvage}${colon()}${got.map((id) => esc(iname(id))).join('、')}</p>` : '';
     if (M.patrol) { S.patrols = (S.patrols || 0) + 1; save(); await resultBox(`<h1>${t.victory}</h1><p>${t.reward(M.reward.toLocaleString())}</p>${loot}`, t.toBase); $('#hud').hidden = true; B = null; base(); return; }

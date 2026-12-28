@@ -1,14 +1,16 @@
 // 鋼魂戰線 戰史資料庫：世界觀、劇情、人物、機體、零件、傳說。左邊清單、右邊說明，能看 3D 的就附一台會轉的模型。
 // 劇情相關的條目照存檔進度解鎖（還沒到的章節顯示「？？？」），可以按「顯示全部」看劇透。
 import * as THREE from './lib/three.module.min.js';
-import { ITEM, PILOTS, SKILLS, START } from './data.js?v=21';
-import { CAMPAIGN, CHAPTERS, JOINERS } from './campaign.js?v=21';
-import { buildMech, poseMech, GFX, hiRenderer } from './mech3d.js?v=21';
-import { SIG } from './sig3d.js?v=21';
-import { MAKERS, FAMILIES, VCLASS } from './items.js?v=21';
-import { enemyKit } from './mapgen.js?v=21';
-import * as LORE0 from './lore.js?v=21';
-import * as PARTS from './lore_parts.js?v=21';
+import { ITEM, PILOTS, SKILLS, START } from './data.js?v=22';
+import { CAMPAIGN, CHAPTERS, JOINERS } from './campaign.js?v=22';
+import { buildMech, poseMech, GFX, hiRenderer } from './mech3d.js?v=22';
+import { SIG } from './sig3d.js?v=22';
+import { MAKERS, FAMILIES, VCLASS } from './items.js?v=22';
+import { enemyKit } from './mapgen.js?v=22';
+import * as LORE0 from './lore.js?v=22';
+import * as PARTS from './lore_parts.js?v=22';
+import { RULES } from './lore_rules.js?v=22';
+import { STATS, PROF, PROF_KEYS, RANKS, statShow, profRank, talentOf } from './pilotstats.js?v=22';
 const LORE = { ...LORE0, ...PARTS };
 
 const $ = (s) => document.querySelector(s);
@@ -28,12 +30,13 @@ function rich(txt) {
     return rich(parts) + (lockedAt != null ? `<p class="lockbox" style="padding:14px 0;text-align:left">🔒 之後的記錄在「${esc(chName(lockedAt))}」解鎖。</p>` : '');
   }
   if (Array.isArray(txt)) txt = txt.join('\n\n');
+  const E = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   return String(txt || '').replace(/^(## .*)$/gm, '\n$1\n').split(/\n\s*\n/).map((blk) => {
     const b = blk.trim(); if (!b) return '';
     if (b.startsWith('## ')) return `<h3>${esc(b.slice(3))}</h3>`;
-    if (b.startsWith('> ')) return `<blockquote>${b.split('\n').map((l) => esc(l.replace(/^> ?/, ''))).join('<br>')}</blockquote>`;
-    if (b.startsWith('- ')) return `<ul>${b.split('\n').map((l) => `<li>${esc(l.replace(/^- /, ''))}</li>`).join('')}</ul>`;
-    return `<p>${esc(b).replace(/\n/g, '<br>')}</p>`;
+    if (b.startsWith('> ')) return `<blockquote>${b.split('\n').map((l) => E(l.replace(/^> ?/, ''))).join('<br>')}</blockquote>`;
+    if (b.startsWith('- ')) return `<ul>${b.split('\n').map((l) => `<li>${E(l.replace(/^- /, ''))}</li>`).join('')}</ul>`;
+    return `<p>${E(b).replace(/\n/g, '<br>')}</p>`;
   }).join('');
 }
 
@@ -90,7 +93,7 @@ function tabs() {
   T.push({ id: 'world', name: '世界觀', groups: LORE.WORLD.map((g) => ({ name: g.group, items: g.items })) });
   T.push({ id: 'story', name: '劇情', groups: [{ name: '戰役記錄', items: LORE.STORY.map((c, i) => ({ id: 'ch' + i, t: chName(i), s: c.s, ch: i, body: c.body })) }] });
   T.push({ id: 'people', name: '人物', groups: LORE.PEOPLE.map((g) => ({ name: g.group, items: g.items.map((p) => ({ ...p, model: p.model === false ? null : p.model || (p.pilot && kitOf(p.pilot) ? { ...kitOf(p.pilot), pilot: p.pilot, side: p.side || 'p', boss: p.side === 'e' } : null),
-    facts: [...(p.facts || []), ...(p.pilot && PILOTS[p.pilot] ? [['技能', skillList(p.pilot)], ['初登場等級', 'Lv' + PILOTS[p.pilot].lv]] : [])] })) })) });
+    facts: [...(p.facts || []), ...(p.pilot && PILOTS[p.pilot] ? [['技能', skillList(p.pilot)], ['初登場等級', 'Lv' + PILOTS[p.pilot].lv], ['個人能力', statLine(p.pilot)], ['武器熟練', profLine(p.pilot)]] : [])] })) })) });
   // 機體：專屬機、載具、廠商標準機
   const sigs = LORE.SIG_ORDER.map((p) => { const S = SIG[p], X = LORE.MACHINES[p] || {}; return { id: 'sig-' + p, t: S.zh, s: S.en + '　' + S.who.zh, ch: X.ch ?? 0, body: [S.desc.zh, X.body || ''], model: { ...LORE.KITS[p], pilot: p, side: X.side || 'e', boss: X.side !== 'p' }, facts: X.facts || [] }; });
   const VZH = { tank: '戰車', apc: '裝甲運兵車', heli: '攻擊直升機', spg: '自走砲', aa: '防空車' };
@@ -104,6 +107,9 @@ function tabs() {
   const famGroups = [['short', '射擊武器'], ['melee', '格鬥武器'], ['shield', '盾牌'], ['long', '肩部武器']];
   const fams = famGroups.map(([cat, name]) => ({ name, items: Object.entries(FAMILIES).filter(([, f]) => f.cat === cat && !f.veh).map(([k, f]) => ({ id: 'fam-' + k, t: f.zh, s: f.en, ch: 0, body: LORE.FAMILY_TEXT[k] || '', model: weaponModel(k, f), stats: weaponStats(k) })) }));
   T.push({ id: 'parts', name: '零件', groups: [{ name: '廠商與骨架', items: makers }, ...fams] });
+  const ROSTER = ['ron', 'mia', 'karl', 'lena', 'duke', 'sora', 'greta', 'pip', 'ivo', 'anya', 'tomas', 'hound'];
+  const table = { id: 'r-table', t: '駕駛員能力一覽', s: '各隊員初登場時的能力', ch: 0, body: '下表是每位隊員初登場等級時的能力值與起始熟練度。之後每升一級，前四項能力各 +2；熟練度靠實戰累積。', stats: () => pilotTable(ROSTER) };
+  T.push({ id: 'rules', name: '戰鬥機制', groups: RULES.map((g, i) => ({ name: g.group, items: i === 1 ? [...g.items, table] : g.items })) });
   T.push({ id: 'legend', name: '傳說', groups: LORE.LEGENDS.map((g) => ({ name: g.group, items: g.items })) });
   return T;
 }
@@ -114,6 +120,14 @@ function weaponModel(k, f) {
   return { wR: id };
 }
 const TIERS = [1, 3, 5, 7, 10];
+const pu = (id) => ({ pilot: id, lv: PILOTS[id].lv });
+function statLine(id) { return STATS.map((x) => `${x.zh} ${statShow(pu(id), x.k)}`).join('・'); }
+function profLine(id) { return PROF_KEYS.map((g) => `${PROF[g].zh} ${RANKS[profRank(pu(id), g)]}`).join('・'); }
+function pilotTable(ids) {
+  const open1 = (id) => { const e = LORE.PEOPLE.flatMap((g) => g.items).find((x) => x.pilot === id); return !e || open(e); };
+  return `<h3>能力值（初登場）</h3><table class="stats"><tr><th>駕駛員</th><th>Lv</th>${STATS.map((x) => `<th>${x.zh}</th>`).join('')}</tr>${ids.map((id) => open1(id) ? `<tr><td>${esc(PILOTS[id].zh)}</td><td>${PILOTS[id].lv}</td>${STATS.map((x) => `<td>${statShow(pu(id), x.k)}</td>`).join('')}</tr>` : `<tr><td>？？？</td><td colspan="6">尚未登場</td></tr>`).join('')}</table>
+  <h3>起始熟練度</h3><table class="stats"><tr><th>駕駛員</th>${PROF_KEYS.map((g) => `<th>${PROF[g].zh}</th>`).join('')}</tr>${ids.filter(open1).map((id) => `<tr><td>${esc(PILOTS[id].zh)}</td>${PROF_KEYS.map((g) => `<td>${RANKS[profRank(pu(id), g)]}</td>`).join('')}</tr>`).join('')}</table>`;
+}
 function weaponStats(k) {
   const rows = TIERS.map((t) => { const id = Object.keys(ITEM).find((i) => ITEM[i].fam === k && ITEM[i].tier === t && ITEM[i].kind === 'weapon'); return id && ITEM[id]; }).filter(Boolean);
   if (!rows.length) return '';
@@ -147,7 +161,7 @@ function renderDetail() {
   if (!e) { d.innerHTML = ''; return; }
   if (!open(e)) { d.innerHTML = `<div class="lockbox">🔒 進行到「${esc(chName(e.ch))}」才會解鎖。<br><small>想先看的話，可以按右上角的「顯示全部（含劇透）」。</small></div>`; showModel(null); return; }
   const facts = (e.facts || []).length ? `<table class="facts">${e.facts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : '';
-  d.innerHTML = `<div class="dhead"><div class="dtext"><h2>${esc(e.t)}</h2><div class="sub">${esc(e.s || '')}</div>${facts}${rich(e.body)}${e.stats || ''}</div>${e.model ? '<div class="model"><canvas></canvas><small>拖曳旋轉</small></div>' : ''}</div>`;
+  d.innerHTML = `<div class="dhead"><div class="dtext"><h2>${esc(e.t)}</h2><div class="sub">${esc(e.s || '')}</div>${facts}${rich(e.body)}${typeof e.stats === 'function' ? e.stats() : e.stats || ''}</div>${e.model ? '<div class="model"><canvas></canvas><small>拖曳旋轉</small></div>' : ''}</div>`;
   showModel(e.model ? d.querySelector('canvas') : null, e.model);
   d.scrollTop = 0;
 }

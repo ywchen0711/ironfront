@@ -12,7 +12,7 @@ page.on('request', (r) => { const u = new URL(r.url()); if (u.host !== 'local.te
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(1200);
-await page.evaluate(async () => { window.A = await import('./js/sfx.js?v=21'); window.A.setMute(false); window.A.setMusic(true); window.an = window.A._analyser(); window.meter = (ms) => new Promise((res) => { const d = new Float32Array(2048); let pk = 0, sum = 0, n = 0; const t0 = performance.now(); const iv = setInterval(() => { window.an.getFloatTimeDomainData(d); for (const x of d) { pk = Math.max(pk, Math.abs(x)); sum += x * x; n++; } if (performance.now() - t0 > ms) { clearInterval(iv); res({ pk: +pk.toFixed(3), rms: +Math.sqrt(sum / n).toFixed(4) }); } }, 20); }); });
+await page.evaluate(async () => { window.A = await import('./js/sfx.js?v=22'); window.A.setMute(false); window.A.setMusic(true); window.an = window.A._analyser(); window.meter = (ms) => new Promise((res) => { const d = new Float32Array(2048); let pk = 0, sum = 0, n = 0; const t0 = performance.now(); const iv = setInterval(() => { window.an.getFloatTimeDomainData(d); for (const x of d) { pk = Math.max(pk, Math.abs(x)); sum += x * x; n++; } if (performance.now() - t0 > ms) { clearInterval(iv); res({ pk: +pk.toFixed(3), rms: +Math.sqrt(sum / n).toFixed(4) }); } }, 20); }); });
 for (const name of await page.evaluate(() => window.A.TRACK_NAMES)) {
   await page.evaluate((n) => window.A.playMusic(n), name);
   await wait(1500);

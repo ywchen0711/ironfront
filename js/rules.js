@@ -3,7 +3,8 @@
 // (body/hull, two arms or mounts, legs or drive) and up to three weapons and an accessory.
 // What decides a fight: the damage type against the armour, where it is hit from (front, side, back), the height,
 // the terrain, the weather, the pilot's level and skills, air against ground, and luck.
-import { ITEM, TERRAIN, PILOTS, FIST, SKILLS } from './data.js?v=21';
+import { ITEM, TERRAIN, PILOTS, FIST, SKILLS } from './data.js?v=22';
+import { statPts, profGroup, profRank, startProf, PROF_ACC, PROF_DMG } from './pilotstats.js?v=22';
 
 export const PARTS = ['body', 'armL', 'armR', 'legs'];
 export const SLOTS = ['wL', 'wR', 'sh', 'acc'];
@@ -30,12 +31,19 @@ export function makeUnit(k, side, x, y, extra = {}) {
   u.max = { ...u.hp };
   u.ammo = u.sh ? ITEM[u.sh].ammo + (accOf(u).ammo || 0) : 0;
   u.kits = side === 'p' && !isStatic(u) && u.cls !== 'truck' ? 2 + (accOf(u).kits || 0) : 0; // field repairs
+  u.prof = { ...startProf(k.pilot), ...(k.prof || {}) }; // 武器熟練度（點數）
+  u.loadEva = loadEva(k);
   u.skills = (k.skills || PILOTS[k.pilot]?.skills || []).filter((s) => SKILLS[s] && (!SKILLS[s].lv || u.lv >= SKILLS[s].lv));
   return u;
 }
 export const alive = (u) => u.hp.body > 0;
 export function weight(k) { return ['armL', 'armR', 'legs', 'wL', 'wR', 'sh', 'acc'].reduce((s, p) => s + (k[p] ? ITEM[k[p]].w || 0 : 0), 0); }
 export const power = (k) => ITEM[k.body].power;
+// 輕裝的機甲比較好閃：重量 ≤ 出力的 60% 迴避 +4，≤ 80% 迴避 +2
+export function loadEva(k) { if (clsOf(k) !== 'wanzer' || !ITEM[k.body]?.power) return 0; const r = weight(k) / power(k); return r <= 0.6 ? 4 : r <= 0.8 ? 2 : 0; }
+// 這件武器靠哪一項能力瞄準：格鬥武器看格鬥、飛彈與砲擊看智力、其他火器看射擊
+export const aimStat = (W) => (W.cat === 'melee' ? 'mel' : W.cat === 'long' || W.indirect ? 'int' : 'sht');
+export const profOf = (u, W) => profRank(u, profGroup(W)) - 2; // 相對 C 的級數
 export function moveOf(u) {
   if (isStatic(u)) return 0;
   const base = u.hp.legs > 0 ? ITEM[u.legs].move + (accOf(u).move || 0) : 1;
@@ -44,7 +52,7 @@ export function moveOf(u) {
 export function evadeOf(u, map) {
   if (isStatic(u)) return 0;
   const t = TERRAIN[map[u.y][u.x]], a = accOf(u), air = isAir(u);
-  let e = (u.hp.legs > 0 ? ITEM[u.legs].eva : 0) + (air ? 0 : t.eva) + u.lv + (a.eva || 0) + (a.camo && t.eva > 0 ? a.camo : 0);
+  let e = (u.hp.legs > 0 ? ITEM[u.legs].eva : 0) + (air ? 0 : t.eva) + statPts(u, 'ctl') + (u.loadEva || 0) + (a.eva || 0) + (a.camo && t.eva > 0 ? a.camo : 0);
   if (FIELD.weather === 'sand') e += 5;
   if (u.st?.stun) e -= 10;
   return Math.round(e);
@@ -132,7 +140,7 @@ export function hitChance(att, w, def, map) {
   if (isStatic(def)) return 85;
   const arm = w.slot === 'sh' || w.slot === 'fist' || !w.arm || !att[w.arm] ? 0 : ITEM[att[w.arm]].acc || 0;
   const high = W.indirect || isAir(att) || air ? 0 : heightAt(map, att.x, att.y) - heightAt(map, def.x, def.y);
-  let c = W.acc + arm + att.lv * 2 + high * 5 - evadeOf(def, map) - (W.cat === 'long' && d > 4 ? 5 : 0);
+  let c = W.acc + arm + statPts(att, aimStat(W)) * 2 + profOf(att, W) * PROF_ACC + high * 5 - evadeOf(def, map) - (W.cat === 'long' && d > 4 ? 5 : 0);
   c += (a.acc || 0) + (a.still && !att.moved ? a.still : 0) + FLANK[flankOf(att, def)].acc;
   if (air) c += W.aa ? 15 : (W.aaBonus || 0) - 20;
   if (W.cat === 'long' && accOf(def).ecm) c -= accOf(def).ecm;
@@ -144,7 +152,8 @@ export function hitChance(att, w, def, map) {
 export function hitDamage(att, w, def, part, opt = {}) {
   const W = w.w, a = accOf(att), fl = FLANK[flankOf(att, def)];
   let dmg = W.dmg;
-  if (W.cat === 'melee') dmg *= 1 + att.lv * 0.03 + (a.melee || 0);
+  if (W.cat === 'melee') dmg *= 1 + statPts(att, 'mel') * 0.03 + (a.melee || 0);
+  dmg *= 1 + profOf(att, W) * PROF_DMG;
   dmg *= opt.pierce ? 1 : armourMult(W, def);
   dmg *= fl.dmg;
   if (isAir(def) && W.aa) dmg *= 1.25;
@@ -169,7 +178,7 @@ function pickPart(u) {
   let r = rnd() * sum; for (const [p, k] of ok) { r -= k; if (r <= 0) return p; } return 'body';
 }
 // a pilot skill fires now and then: the attacker's on its attack, the defender's against it
-const skillRoll = (u) => Math.min(0.4, 0.12 + u.lv * 0.012);
+const skillRoll = (u) => Math.min(0.4, 0.12 + Math.max(0, statPts(u, 'int')) * 0.012);
 function pickSkill(u, role, w) {
   const can = (u.skills || []).filter((s) => SKILLS[s].role === role && (!SKILLS[s].only || SKILLS[s].only(w.w)));
   if (!can.length || rnd() > skillRoll(u)) return null;
@@ -183,7 +192,8 @@ export function volley(att, w, def, map) {
   const shield = ['wL', 'wR'].map((s) => def[s] && ITEM[def[s]].cat === 'shield' && def.hp[s === 'wL' ? 'armL' : 'armR'] > 0 ? ITEM[def[s]] : null).find(Boolean);
   if (w.slot === 'sh') att.ammo--;
   const shots = w.w.shots * (skill === 'double' ? 2 : 1);
-  const crit0 = 4 + (w.w.crit || 0) + (accOf(att).crit || 0) + (skill === 'pierce' ? 10 : 0);
+  const crit0 = Math.max(1, 4 + (w.w.crit || 0) + (accOf(att).crit || 0) + (skill === 'pierce' ? 10 : 0) + (statPts(att, 'luk') - 8) * 0.5 - (statPts(def, 'luk') - 8) * 0.3);
+  const pg = profGroup(w.w); if (att.prof && !att.obj) att.prof[pg] = (att.prof[pg] || 0) + 3; // 用得越多越熟
   for (let i = 0; i < shots; i++) {
     if (!alive(def)) break;
     if (rnd() * 100 >= pct || (dskill === 'dodge' && rnd() < 0.35)) { hits.push({ miss: true }); continue; }
@@ -197,7 +207,7 @@ export function volley(att, w, def, map) {
     if (h.broke && part === 'legs' && isAir(def)) { def.hp.body = 0; h.crash = true; }
     if (w.w.burn && rnd() < w.w.burn) { def.st.burn = 2; h.burn = true; }
     if (w.w.stun && rnd() < w.w.stun && !isStatic(def)) { def.st.stun = 1; h.stun = true; }
-    hits.push(h);
+    hits.push(h); if (att.prof && !att.obj) att.prof[pg] += 1;
     att.exp += Math.min(dmg, before) / def.max.body * 60; // experience: the share of a machine knocked out
   }
   if (!alive(def)) att.exp += 40;
